@@ -247,7 +247,7 @@
   }
 
   /* autocomplete */
-  .aclist{position:fixed;z-index:80;background:var(--surface);border:1px solid var(--ring);
+  .aclist{position:absolute;z-index:80;background:var(--surface);border:1px solid var(--ring);
     border-radius:10px;box-shadow:0 12px 34px rgba(0,0,0,.22);padding:4px;
     max-height:252px;overflow-y:auto}
   .acitem{display:flex;align-items:baseline;gap:8px;padding:8px 9px;border-radius:7px;
@@ -1916,13 +1916,13 @@ function renderTable(){
         sel.onchange=e=>{r.link.refId=e.target.value;touch();renderAll();};
         return sel;
       });
-      tr.appendChild(numCell(a.target*100,v=>{r.link.target=v/100;},"%",58));
+      tr.appendChild(numCell(limpaNum(a.target*100),v=>{r.link.target=v/100;},"%",58));
     }else{
       tr=rowShell(r,order,remove,null,()=>{
         return nameField(a);
       });
-      tr.appendChild(numCell(a.target*100,v=>{a.target=v/100;},"%",58));
-      tr.appendChild(numCell(a.qty,v=>{a.qty=v;},"",74));
+      tr.appendChild(numCell(limpaNum(a.target*100),v=>{a.target=v/100;},"%",58));
+      tr.appendChild(numCell(limpaNum(a.qty),v=>{a.qty=v;},"",74));
       if(podeAuto(a)){
         const td=el("td");
         const cx=el("div","auto");
@@ -1933,7 +1933,7 @@ function renderTable(){
         cx.title="Cotação automática (brapi, atraso de 15 min). Não é editável.";
         td.appendChild(cx);tr.appendChild(td);
       }else{
-        tr.appendChild(numCell(a.price,v=>{a.price=v;S.pricesAt=Date.now();},"",98));
+        tr.appendChild(numCell(limpaNum(a.price),v=>{a.price=v;S.pricesAt=Date.now();},"",98));
       }
       const tdCur=el("td");
       const sel=document.createElement("select");sel.className="fill";sel.style.width="74px";
@@ -1988,7 +1988,11 @@ function nameField(a){
 let acEl=null,acItems=[],acIdx=-1,editingId=null,pendingEdit=null;
 function acClose(){
   if(acEl){acEl.remove();acEl=null;}
-  acItems=[];acIdx=-1;
+  acItems=[];acIdx=-1;acAlvo=null;
+}
+function acReposiciona(){
+  if(acEl&&acAlvo&&acAlvo.isConnected)acPlace(acAlvo);
+  else if(acEl)acClose();
 }
 function acSearch(q){
   q=(q||"").trim().toUpperCase();
@@ -2006,18 +2010,30 @@ function acPaint(){
   if(!acEl)return;
   Array.prototype.forEach.call(acEl.children,(d,i)=>d.classList.toggle("on",i===acIdx));
 }
+/* No iOS, com o teclado aberto, a área realmente visível (visualViewport) não
+   coincide com a janela, e elementos fixos ficam deslocados. Posicionamos em
+   coordenadas do documento e decidimos "abaixo ou acima" pela área visível. */
 function acPlace(inp){
   if(!acEl)return;
   const b=inp.getBoundingClientRect();
+  const vv=window.visualViewport;
+  const vTopo   = vv ? vv.offsetTop  : 0;
+  const vAltura = vv ? vv.height     : window.innerHeight;
+  const vLargura= vv ? vv.width      : window.innerWidth;
   const w=Math.max(b.width,236);
   acEl.style.width=w+"px";
-  const h=acEl.offsetHeight;
-  let y=b.bottom+4;
-  if(y+h>window.innerHeight-8)y=Math.max(8,b.top-h-4);
-  acEl.style.left=Math.max(8,Math.min(b.left,window.innerWidth-w-8))+"px";
-  acEl.style.top=y+"px";
+  const h=acEl.offsetHeight||200;
+  const espacoAbaixo=(vTopo+vAltura)-b.bottom-10;
+  const espacoAcima =b.top-vTopo-10;
+  const acima = espacoAbaixo<h && espacoAcima>espacoAbaixo;
+  const y = acima ? (b.top-h-4) : (b.bottom+4);
+  const x = Math.max(8, Math.min(b.left, vLargura-w-8));
+  acEl.style.left=(x+window.scrollX)+"px";
+  acEl.style.top =(y+window.scrollY)+"px";
 }
+let acAlvo=null;   // campo a que a lista está presa, para reposicionar
 function acShow(inp,apply){
+  acAlvo=inp;
   acItems=acSearch(inp.value);
   if(!acItems.length){acClose();return;}
   if(!acEl){acEl=el("div","aclist");document.body.appendChild(acEl);}
@@ -2127,12 +2143,18 @@ function editName(a,disp){
   try{inp.setSelectionRange(n,n);}catch(e){}
 }
 
+/* 0,07 x 100 dá 7.000000000000001 em binário: corta o ruído na exibição. */
+const limpaNum=v=>{
+  const n=parseFloat(Number(v||0).toFixed(8));
+  return isFinite(n)?n:0;
+};
 function numCell(val,setter,suffix,w){
   const td=el("td");
   const inp=el("input","fill num");
   inp.style.width=(w||90)+"px";
   inp.inputMode="decimal";
-  inp.value=val?String(val).replace(".",","):"";
+  const limpo=limpaNum(val);
+  inp.value=limpo?String(limpo).replace(".",","):"";
   inp.placeholder="0";
   inp.oninput=e=>{setter(parseNum(e.target.value));touch();refresh();};
   inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur();}});
@@ -2520,8 +2542,12 @@ document.addEventListener("pointerdown",e=>{
   if(!m.hidden&&!m.contains(e.target)&&e.target!==menuAnchor)closeMenu();
 },true);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu();});
-window.addEventListener("resize",()=>{closeMenu();acClose();});
-window.addEventListener("scroll",acClose,true);
+window.addEventListener("resize",()=>{closeMenu();acReposiciona();});
+window.addEventListener("scroll",acReposiciona,true);
+if(window.visualViewport){
+  window.visualViewport.addEventListener("resize",acReposiciona);
+  window.visualViewport.addEventListener("scroll",acReposiciona);
+}
 
 $("#theme").onclick=()=>{
   const cur=document.documentElement.getAttribute("data-theme");
