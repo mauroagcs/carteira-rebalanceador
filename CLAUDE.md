@@ -1,0 +1,148 @@
+# Carteira — Rebalanceador
+
+App de página única para acompanhar carteiras de investimento e dividir o aporte
+mensal entre os ativos mais distantes da posição-alvo. Interface em português do
+Brasil. Público: um investidor pessoa física, buy and hold, no celular.
+
+## Arquitetura
+
+Tudo vive em `index.html`: markup, CSS e JavaScript, sem build e sem dependências.
+Isso é intencional — o app precisa rodar em dois lugares com comportamentos
+diferentes, e um arquivo único é o que torna isso possível.
+
+| Arquivo | Papel |
+|---|---|
+| `index.html` | O app inteiro |
+| `manifest.json`, `sw.js`, `icon-*.png` | PWA: instalar na tela de início e abrir offline |
+| `tools/tickers.py`, `tools/avenue.py` | Geram a lista de ativos embutida no app |
+| `tools/build_pwa.py` | Monta a pasta publicável a partir do app |
+
+### Dois ambientes, um arquivo
+
+O mesmo `index.html` roda em dois lugares e **se comporta diferente de propósito**:
+
+1. **GitHub Pages** (este repositório) — página web comum. Tem rede: busca
+   cotações sozinha. Guarda dados em `localStorage`.
+2. **Artifact da Claude** — sandbox que **bloqueia toda requisição de rede**
+   (`fetch`, XHR, WebSocket). Sem cotações automáticas. Guarda dados na conta do
+   usuário, via `claude.use("db")`.
+
+A detecção é `hospedadoForaDoArtifact()`, que testa a ausência de `window.claude`.
+Nunca remova esse par de caminhos: quebra um dos dois ambientes.
+
+## Dados
+
+Estado em `S`, serializado por `snapshot()` e lido por `applyRaw()`.
+
+- `S.portfolios[]` — cada carteira tem `kind`: `"assets"`, `"classes"` ou
+  `"consolidado"`.
+  - `assets`: ativos de verdade, editáveis.
+  - `classes`: cada linha aponta para outra carteira; o valor é o total dela.
+  - `consolidado`: só leitura, soma os ativos de todas as carteiras de ativos.
+    É sempre a primeira aba. Ignora ativos com quantidade zero (existem só para
+    definir alvo).
+- `S.rate`, `S.rateEUR`, `S.rateGBP` — cotações das moedas. BRL é sempre 1.
+- `S.brapiToken` — token da API de cotações. **Nunca commitar.** Fica só no
+  `localStorage` do aparelho e vai na requisição por cabeçalho, nunca na URL.
+- `S.setup` — versão da migração. `migrate()` só roda se for menor que o esperado.
+
+**Regra inviolável:** os dados do usuário vivem no aparelho dele. Qualquer mudança
+no formato precisa de migração em `applyRaw()`/`migrate()` que preserve o que já
+existe. Nunca presuma que o estado salvo tem o formato atual.
+
+Há exportar/importar JSON no menu ⋯ — é o único caminho de backup e de troca de
+aparelho. Mantenha funcionando.
+
+## Cálculo (o núcleo)
+
+Tudo é convertido para reais antes de qualquer conta; só a exibição usa a moeda
+escolhida por carteira (`p.cur`).
+
+A distribuição do aporte: soma a carteira ao aporte, calcula quanto cada ativo
+deveria valer nesse novo total, mede o quanto falta em cada um, e reparte o aporte
+proporcionalmente a essas faltas. Só compras, nunca vendas.
+
+Propriedade matemática que serve de teste: a soma das faltas é sempre maior ou
+igual ao aporte, então **nenhum ativo recebe mais do que precisa** e a soma das
+sugestões fecha exatamente no valor aportado. Se uma mudança quebrar isso, está
+errada.
+
+## Decisões que parecem bugs mas não são
+
+Cada uma nasceu de um problema real. Não "conserte" sem entender.
+
+- **Seleção no `pointerup`, não no `click`.** `preventDefault()` no `pointerdown`
+  cancela o `click` no toque. Vale para a lista de autocomplete, os botões ✓/✕ e
+  os itens de menu. Há guarda de 10 px para distinguir toque de rolagem.
+- **Nada muda de tamanho entre tocar e soltar.** A barra de seleção de linha usa
+  `visibility`, não `display`, e a barra de ferramentas não quebra linha. Quando
+  algo aparecia ali, o conteúdo descia e o dedo abria a linha errada.
+- **Campo do nome é um `div` que vira `input` ao tocar.** `input` sempre visível
+  dispara a seleção de texto nativa no toque longo, o que impedia arrastar.
+- **Lista de sugestões em coordenadas do documento, não `position: fixed`.** Com o
+  teclado aberto no iOS, a área visível não coincide com a janela e elementos
+  fixos ficam deslocados.
+- **Campos com 16 px em telas de toque.** Abaixo disso o Safari dá zoom ao focar.
+- **`limpaNum()` na exibição de números.** 0,07 × 100 dá 7.000000000000001.
+- **Durante o arraste, move-se o nó no DOM; não se redesenha a lista.** Recriar os
+  elementos cancela o toque no meio do gesto.
+- **`alert`, `confirm` e `prompt` não funcionam** dentro do artifact. Diálogos são
+  construídos na página; exclusões usam confirmação em dois toques.
+- **Preço travado quando a cotação é automática.** Campo vira leitura com ponto
+  verde. Se a API falhar, volta a ser editável — nunca deixe o usuário num campo
+  vazio e inerte.
+
+## Gráficos
+
+- Ativo com **0,8% ou mais** do total ganha fatia própria. O que fica abaixo é
+  agrupado **por categoria** ("Outros · FIIs"), não num "Outros" único.
+- Paleta de 20 cores em `--s1`..`--s20`, em **ordem de preferência**: cada cor é a
+  mais distante possível de todas as anteriores. Com 3 ativos saem azul, vermelho
+  e verde. A ordem foi calculada em OKLab; não reordene no olho.
+- O usuário dispensou explicitamente a separação para daltonismo. Priorize
+  distinção em visão normal.
+- O gráfico de distância do alvo é **HTML, não SVG**: um SVG com texto encolhe
+  junto no celular e fica ilegível.
+
+## Lista de ativos
+
+~690 entradas embutidas no app, geradas por `tools/tickers.py` (que importa
+`tools/avenue.py`). Cada entrada tem código, nome, moeda, categoria detalhada,
+código antigo e categoria grossa.
+
+Para regenerar: `python3 tools/tickers.py` gera `tickers.js`; substitua o bloco
+`const TICKERS=[...]` em `index.html`.
+
+Cuidados:
+- Tickers da B3 mudam. Já corrigimos doze (TRPL4→ISAE4, CCRO3→MOTV3,
+  ELET3→AXIA3, NTCO3→NATU3, EMBR3→EMBJ3, entre outros). O campo de código antigo
+  faz a busca encontrar os dois.
+- Os UCITS vieram da lista oficial da Avenue, negociados em Londres e liquidados
+  em dólar. Códigos da Xetra, em euro, estão à parte.
+- **Pesquise antes de afirmar** qualquer ticker ou cobertura. Memória desatualiza.
+- O campo é texto livre: a lista sugere, nunca obriga.
+
+## Cotações automáticas
+
+Só fora do artifact. Moedas: AwesomeAPI, sem chave. Ativos da B3: brapi.dev, com
+token do usuário, cerca de 15 minutos de atraso (irrelevante para buy and hold).
+Ativos do exterior não têm fonte automática e seguem manuais.
+
+Toda falha cai para o modo manual com o último preço conhecido, e diz no rodapé o
+que ficou sem retorno.
+
+## Antes de publicar
+
+- Checar a sintaxe do script (`node --check` no JS extraído).
+- Conferir a conta com cálculo independente, não só olhando a tela.
+- Conferir que todo `id` usado no script existe no HTML.
+- Ao corrigir um bug, procurar o mesmo padrão no resto do código. O erro do
+  `preventDefault` no toque apareceu em três lugares diferentes.
+- Publicar é substituir `index.html` no repositório. O service worker busca a rede
+  primeiro, então a versão nova entra na abertura seguinte.
+
+## Tom das respostas ao usuário
+
+Português do Brasil, direto, sem jargão desnecessário. Ele entende explicações
+técnicas quando elas justificam uma decisão — e cobra honestidade quando algo não
+funciona. Diga o que não deu certo e por quê, em vez de prometer.
