@@ -223,6 +223,104 @@ async function testeServiceWorker(browser) {
   }
 }
 
+/* ---------------------------------------------------------------- toque */
+
+// Dedo simulado num iPhone: encostar, segurar, mover e soltar, via eventos de toque reais.
+async function testeToque(browser) {
+  const { devices } = require("playwright");
+  const ctx = await browser.newContext(devices["iPhone 13"]);
+  const pg = await ctx.newPage();
+  const erros = [];
+  pg.on("pageerror", e => erros.push(e.message));
+  try {
+    await pg.route(/^https?:/, r => r.abort());
+    await pg.goto(URL_APP); await pg.waitForTimeout(400);
+    await pg.evaluate(() => {
+      const assets = [];
+      for (let i = 0; i < 25; i++) assets.push({ id: "a" + i, name: "ATV" + String(i).padStart(2, "0") + "3 — Empresa " + i,
+        target: 0.04, qty: 10 + i, price: 10, cur: "BRL" });
+      applyRaw({ rate: 5, setup: 3, activeId: "p", portfolios: [
+        { id: "c", kind: "consolidado", name: "Consolidado", assets: [] },
+        { id: "p", kind: "assets", name: "Longa", assets }] });
+      renderAll();
+    });
+    const cdp = await ctx.newCDPSession(pg);
+    const toque = (t, pts) => cdp.send("Input.dispatchTouchEvent", { type: t, touchPoints: pts });
+    const centro = async sel => {
+      await pg.locator(sel).scrollIntoViewIfNeeded(); await pg.waitForTimeout(150);
+      const bb = await pg.locator(sel).boundingBox(); return { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 };
+    };
+    const estado = () => pg.evaluate(() => {
+      const r = $("#menu").getBoundingClientRect();
+      return { menu: !$("#menu").hidden, editando: !!editingId, n: active().assets.length,
+        ordem: active().assets.slice(0, 3).map(a => a.id).join(","), selId,
+        dentro: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth };
+    });
+    const fecharTudo = async () => {
+      await pg.evaluate(() => { closeMenu(); const i = document.querySelector("#tbody input.fill:not(.num)"); if (i) i.blur(); });
+      await pg.waitForTimeout(400);
+    };
+    const prob = [];
+    let p, e;
+
+    p = await centro("#tbody tr:nth-child(2) .namedisp");
+    await toque("touchStart", [p]); await pg.waitForTimeout(600); await toque("touchEnd", []); await pg.waitForTimeout(300);
+    e = await estado();
+    if (!(e.menu && !e.editando && e.selId === "a1")) prob.push("segurar e soltar não abriu o menu da linha certa: " + JSON.stringify(e));
+    if (e.menu) {
+      await pg.locator("#menu button", { hasText: "Excluir" }).tap(); await pg.waitForTimeout(300);
+      e = await estado();
+      if (e.n !== 24 || e.ordem.includes("a1")) prob.push("Excluir pelo menu não removeu a linha certa");
+      await pg.evaluate(() => doUndo()); await pg.waitForTimeout(200);
+    }
+    await fecharTudo();
+
+    p = await centro("#tbody tr:nth-child(1) .namedisp");
+    const p3 = await centro("#tbody tr:nth-child(3) .namedisp");
+    p = await centro("#tbody tr:nth-child(1) .namedisp");
+    await toque("touchStart", [p]); await pg.waitForTimeout(600);
+    for (let k = 1; k <= 6; k++) { await toque("touchMove", [{ x: p.x, y: p.y + (p3.y - p.y) * k / 6 }]); await pg.waitForTimeout(30); }
+    await toque("touchEnd", []); await pg.waitForTimeout(300);
+    e = await estado();
+    if (e.menu || e.editando || e.ordem.startsWith("a0")) prob.push("segurar e arrastar não reordenou ou abriu algo: " + JSON.stringify(e));
+    await fecharTudo();
+
+    p = await centro("#tbody tr:nth-child(5) .namedisp");
+    await toque("touchStart", [p]); await pg.waitForTimeout(60); await toque("touchEnd", []); await pg.waitForTimeout(400);
+    e = await estado();
+    if (!e.editando || e.menu) prob.push("toque rápido não abriu a edição: " + JSON.stringify(e));
+    await fecharTudo();
+
+    p = await centro("#tbody tr:nth-child(6) .namedisp");
+    await toque("touchStart", [p]);
+    for (let k = 1; k <= 8; k++) { await toque("touchMove", [{ x: p.x, y: p.y - k * 12 }]); await pg.waitForTimeout(16); }
+    await toque("touchEnd", []); await pg.waitForTimeout(600);
+    e = await estado();
+    if (e.menu || e.editando) prob.push("rolar começando no nome abriu algo: " + JSON.stringify(e));
+    await fecharTudo();
+
+    p = await centro("#tbody tr:nth-child(7) .namedisp");
+    await toque("touchStart", [p]); await pg.waitForTimeout(600); await toque("touchCancel", []); await pg.waitForTimeout(300);
+    if ((await estado()).menu) prob.push("gesto cancelado pelo sistema abriu o menu");
+    await fecharTudo();
+
+    await pg.evaluate(() => { const r = document.querySelector("#tbody tr:last-child").getBoundingClientRect(); window.scrollBy(0, r.bottom - innerHeight + 4); });
+    await pg.waitForTimeout(200);
+    const bb = await pg.locator("#tbody tr:last-child .namedisp").boundingBox();
+    p = { x: bb.x + bb.width / 2, y: bb.y + bb.height / 2 };
+    await toque("touchStart", [p]); await pg.waitForTimeout(600); await toque("touchEnd", []); await pg.waitForTimeout(300);
+    e = await estado();
+    if (!e.menu || !e.dentro) prob.push("menu da última linha não abriu inteiro na tela: " + JSON.stringify(e));
+    await fecharTudo();
+
+    prob.push(...erros);
+    if (prob.length) falhou("toque no iPhone", prob.join("\n        "));
+    else ok("toque no iPhone: segurar e soltar abre o menu (excluir funciona); arrastar, tocar e rolar seguem iguais");
+  } finally {
+    await ctx.close();
+  }
+}
+
 /* ---------------------------------------------------------------- testes */
 
 (async () => {
@@ -439,7 +537,75 @@ async function testeServiceWorker(browser) {
       await ctx.close();
     }
 
-    // 12. Service worker: sem internet, não devolve cotação antiga como nova.
+    // 12. Colunas: cada célula mostra o dado do seu cabeçalho, nas três abas,
+    //     também depois de digitar (a atualização parcial usa a mesma ordem).
+    {
+      const { ctx, pg } = await abrir(browser, ESTADO_ATUAL);
+      const prob = await pg.evaluate(() => {
+        const p = [];
+        const col = nome => [...document.querySelectorAll("#headrow th")].findIndex(th => th.textContent === nome);
+        const txt = td => { const i = td.querySelector("input"); return i ? i.value : td.textContent; };
+        const conferir = aba => {
+          const c = compute(), ths = document.querySelectorAll("#headrow th").length;
+          const real = col(c.consolidado ? "% da carteira" : "% real");
+          if (real !== (c.consolidado ? 1 : 2)) p.push(aba + ": % real na coluna " + real);
+          [...document.querySelectorAll("#tbody tr")].forEach((tr, i) => {
+            if (tr.children.length !== ths) p.push(aba + ": linha " + i + " tem " + tr.children.length + " células e " + ths + " cabeçalhos");
+            if (txt(tr.children[real]) !== fmtPct(c.rows[i].real)) p.push(aba + ": % real da linha " + i + " = " + txt(tr.children[real]));
+            const iv = col("Valor " + SIMBOLO[c.disp]);
+            if (txt(tr.children[iv]) !== fmtD(c, c.rows[i].value)) p.push(aba + ": valor da linha " + i + " = " + txt(tr.children[iv]));
+            if (!c.consolidado) {
+              const al = col("Alvo %");
+              if (parseNum(txt(tr.children[al])) !== limpaNum(c.rows[i].a.target * 100)) p.push(aba + ": alvo da linha " + i);
+              const sit = tr.children[col("Situação")];
+              if (!sit || !sit.querySelector(".pill")) p.push(aba + ": situação fora do lugar na linha " + i);
+            }
+          });
+          const tf = document.querySelector("#tfoot tr");
+          if (!tf || tf.children.length !== ths) p.push(aba + ": total com " + (tf ? tf.children.length : 0) + " células");
+          else if (tf.children[real].textContent !== "100,0%") p.push(aba + ": total do % real = " + tf.children[real].textContent);
+        };
+        for (const id of ["cons", "cls", "cart_br"]) { S.activeId = id; renderAll(); conferir(id); }
+        // digitar uma quantidade atualiza as colunas certas sem redesenhar
+        S.activeId = "cart_br"; renderAll();
+        const qtd = document.querySelectorAll("#tbody tr")[0].children[col("Quantidade")].querySelector("input");
+        qtd.value = "1.000"; qtd.dispatchEvent(new Event("input"));
+        if (active().assets[0].qty !== 1000) p.push("digitar 1.000 na quantidade gravou " + active().assets[0].qty);
+        conferir("cart_br depois de digitar");
+        return p;
+      });
+      if (prob.length) falhou("colunas da tabela", prob.slice(0, 8).join("\n        "));
+      else ok("colunas: cada célula embaixo do seu cabeçalho nas três abas; % real logo após o alvo");
+      await ctx.close();
+    }
+
+    // 13. Toque no iPhone: segurar o nome abre o menu; arrastar, tocar e rolar seguem iguais.
+    await testeToque(browser);
+
+    // 14. No iPhone, Alvo % e % real cabem na tela sem rolar para o lado.
+    {
+      const { devices } = require("playwright");
+      const larguras = [];
+      for (const d of ["iPhone 13", "iPhone 15 Pro Max", "iPhone SE (3rd gen)"]) {
+        if (!devices[d]) continue;
+        const ctx = await browser.newContext(devices[d]); const pg = await ctx.newPage();
+        await pg.route(/^https?:/, r => r.abort());
+        await pg.addInitScript(s => localStorage.setItem("carteira_state", s), JSON.stringify(ESTADO_ATUAL));
+        await pg.goto(URL_APP); await pg.waitForTimeout(500);
+        larguras.push(await pg.evaluate(nome => {
+          const box = document.querySelector(".tablebox").getBoundingClientRect();
+          const th = [...document.querySelectorAll("#headrow th")].find(t => t.textContent === "% real");
+          return { nome, sobra: Math.round(box.right - th.getBoundingClientRect().right) };
+        }, d));
+        await ctx.close();
+      }
+      const fora = larguras.filter(l => l.sobra < 0);
+      if (!larguras.length) falhou("largura no iPhone", "nenhum aparelho de teste disponível");
+      else if (fora.length) falhou("largura no iPhone", fora.map(l => l.nome + ": falta " + (-l.sobra) + " px").join("; "));
+      else ok("no iPhone (" + larguras.map(l => l.nome).join(", ") + "), Alvo % e % real cabem sem rolar");
+    }
+
+    // 15. Service worker: sem internet, não devolve cotação antiga como nova.
     await testeServiceWorker(browser);
   } catch (e) {
     falhou("execução dos testes", e && e.stack || String(e));

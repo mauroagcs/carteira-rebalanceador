@@ -245,6 +245,14 @@
     table{min-width:1080px}
     .edbtn{font-size:15px;padding:6px 10px}
   }
+  /* Celular: o nome encolhe (corta com "…", o código continua visível) para que
+     Alvo % e % real caibam sem rolar a tabela. Ao editar, volta a abrir largo. */
+  @media (pointer: coarse) and (max-width: 600px){
+    #tbl th:first-child,#tbl td:first-child{
+      width:clamp(120px,calc(100vw - 232px),234px);min-width:clamp(120px,calc(100vw - 232px),234px)}
+    /* a célula não fica menor que o texto dentro dela: limita-se a caixa interna */
+    #tbl:not(.editing) td:first-child > div{max-width:clamp(108px,calc(100vw - 244px),222px)}
+  }
 
   /* autocomplete */
   .aclist{position:absolute;z-index:80;background:var(--surface);border:1px solid var(--ring);
@@ -366,9 +374,11 @@
       <p>Toque no nome para editar. Enter ou ✓ concluem; ✕ ou Esc saem sem salvar. Depois de qualquer
       alteração que possa doer aparece um <em>Desfazer</em> na linha de status, logo abaixo deste bloco.</p>
 
-      <h3>Reordenar</h3>
-      <p>Arraste pela marca colorida à esquerda do nome, ou segure o dedo sobre o nome por um instante e
-      arraste. A ordem é só visual — não muda nenhum cálculo.</p>
+      <h3>Excluir, duplicar e reordenar</h3>
+      <p>Segure o dedo sobre o nome por um instante e solte: abre um menu ali mesmo para excluir,
+      duplicar ou mover a linha para o topo ou o fim. Excluir tem <em>Desfazer</em> logo abaixo.</p>
+      <p>Para reordenar, segure o nome e arraste, ou arraste pela marca colorida à esquerda. A ordem é
+      só visual — não muda nenhum cálculo.</p>
 
       <h3>Carteira de classes</h3>
       <p>Cada linha aponta para uma das outras abas e o valor é o total daquela aba — por isso não há
@@ -1403,20 +1413,48 @@ function statusPill(st){
 }
 
 function moedaSecundaria(disp){return disp==="BRL"?"USD":"BRL";}
+/* Ordem das colunas, num lugar só. O "% real" fica logo depois do alvo para
+   aparecer no celular sem rolar a tabela para o lado. Para mudar a ordem,
+   mexa só aqui: cabeçalho, linhas, totais e atualização seguem esta lista. */
+function colunas(c){
+  if(c.consolidado) return ["nome","real","onde","qtd","cotacao","valor","valor2"];
+  if(c.classes) return ["nome","alvo","real","valor","valor2","desvio","situacao","falta","aporte"];
+  return ["nome","alvo","real","qtd","preco","moeda","valor","valor2","desvio","situacao","falta","aporte","comprar"];
+}
 function cabecalhos(c){
   const s1=SIMBOLO[c.disp], s2=SIMBOLO[moedaSecundaria(c.disp)];
-  if(c.consolidado) return [
-    ["Ativo","l"],["Onde está","l"],["Quantidade",""],["Cotação",""],
-    ["Valor "+s1,""],["Valor "+s2,""],["% da carteira",""]
-  ];
-  const fim=[
-    ["Valor "+s1,""],["Valor "+s2,""],["% real",""],["Desvio",""],["Situação","l"],
-    ["Falta "+s1,""],["Aporte sugerido "+s1,""]
-  ];
-  return c.classes
-    ? [["Classe (carteira)","l inp"],["Alvo %","inp"]].concat(fim)
-    : [["Ativo","l inp"],["Alvo %","inp"],["Quantidade","inp"],["Preço","inp"],["Moeda","inp"]]
-        .concat(fim,[["Qtd a comprar",""]]);
+  const rot={
+    nome: c.consolidado?["Ativo","l"]:(c.classes?["Classe (carteira)","l inp"]:["Ativo","l inp"]),
+    alvo:["Alvo %","inp"], real:[c.consolidado?"% da carteira":"% real",""],
+    onde:["Onde está","l"], qtd:["Quantidade",c.consolidado?"":"inp"], cotacao:["Cotação",""],
+    preco:["Preço","inp"], moeda:["Moeda","inp"],
+    valor:["Valor "+s1,""], valor2:["Valor "+s2,""], desvio:["Desvio",""], situacao:["Situação","l"],
+    falta:["Falta "+s1,""], aporte:["Aporte sugerido "+s1,""], comprar:["Qtd a comprar",""]
+  };
+  return colunas(c).map(k=>rot[k]);
+}
+/* Preenche uma célula calculada. Usado ao montar a tabela e a cada digitação. */
+function preencher(td,k,c,r){
+  if(k==="valor")td.textContent=fmtD(c,r.value);
+  else if(k==="valor2")td.textContent=fmtSec(c,r.value);
+  else if(k==="real")td.textContent=fmtPct(r.real);
+  else if(k==="desvio"){td.textContent=fmtPP(r.dev);td.className=r.dev<0?"neg":(r.dev>0?"pos":"");}
+  else if(k==="situacao"){td.innerHTML="";td.className="l";td.appendChild(statusPill(r.status));}
+  else if(k==="falta")td.textContent=fmtD(c,r.gap);
+  else if(k==="aporte"){td.textContent=fmtD(c,r.alloc);td.style.fontWeight=r.alloc>0?"650":"";}
+  else if(k==="comprar")td.textContent=(r.priceBRL>0&&r.alloc>0)?fmtQty(r.buyQty):"—";
+}
+const CALCULADAS={valor:1,valor2:1,real:1,desvio:1,situacao:1,falta:1,aporte:1,comprar:1};
+function preencherTotal(td,k,c){
+  td.textContent =
+      k==="nome"  ? "Total"
+    : k==="alvo"  ? fmtPct(c.targetSum)
+    : k==="real"  ? (c.total>0?"100,0%":"0,0%")
+    : k==="valor" ? fmtD(c,c.total)
+    : k==="valor2"? fmtSec(c,c.total)
+    : k==="falta" ? fmtD(c,c.gapSum)
+    : k==="aporte"? fmtD(c,c.rows.reduce((s,r)=>s+r.alloc,0))
+    : "";
 }
 function renderHead(c){
   const hr=$("#headrow");hr.innerHTML="";
@@ -1814,16 +1852,18 @@ function armLongPress(field,id){
       if(cancelled)return;
       off();
       try{field.blur();}catch(e){}
-      startDrag(id,ev);
+      startDrag(id,ev,true);           // soltar sem mexer abre o menu da linha
     },380);
     document.addEventListener("pointermove",move);
     document.addEventListener("pointerup",stop);
     document.addEventListener("pointercancel",stop);
   });
 }
-function startDrag(id,ev){
+/* Segurar o nome: se o dedo se move, arrasta; se solta parado, abre o menu da
+   linha ali mesmo (excluir, duplicar, mover), como na tela de início do iPhone. */
+function startDrag(id,ev,porToque){
   if(drag)return;
-  drag={id:id};dragHappened=true;
+  drag={id:id,sx:ev.clientX,sy:ev.clientY,moveu:false,porToque:!!porToque};dragHappened=true;
   document.body.style.userSelect="none";
   document.body.style.touchAction="none";
   document.addEventListener("pointermove",onDragMove,{passive:false});
@@ -1838,6 +1878,7 @@ function currentIndex(){
 function onDragMove(e){
   if(!drag)return;
   e.preventDefault();
+  if(Math.abs(e.clientX-drag.sx)>10||Math.abs(e.clientY-drag.sy)>10)drag.moveu=true;
   const p=active(), rows=Array.prototype.slice.call($("#tbody").children);
   const from=currentIndex();
   if(from<0)return;
@@ -1865,8 +1906,11 @@ function paintDrag(){
     tr.classList.toggle("dragging",k===i);
   });
 }
-function endDrag(){
+function endDrag(e){
   if(!drag)return;
+  // gesto cancelado pelo sistema (o iOS decidiu rolar) nunca abre o menu
+  const cancelado=!!(e&&e.type==="pointercancel");
+  const abrirMenu=drag.porToque&&!drag.moveu&&!cancelado, id=drag.id;
   drag=null;
   setTimeout(()=>{dragHappened=false;},60);
   document.body.style.userSelect="";
@@ -1875,6 +1919,15 @@ function endDrag(){
   document.removeEventListener("pointerup",endDrag);
   document.removeEventListener("pointercancel",endDrag);
   renderAll();
+  if(abrirMenu)abrirMenuDaLinha(id);
+}
+function abrirMenuDaLinha(id){
+  const idx=active().assets.findIndex(a=>a.id===id);
+  const tr=idx>=0&&$("#tbody").children[idx];
+  if(!tr)return;
+  selId=id;paintSel();
+  const ancora=tr.querySelector(".namedisp")||tr.children[0];
+  showMenu(ancora,rowMenuItems());
 }
 
 function renderTable(){
@@ -1882,10 +1935,11 @@ function renderTable(){
   tb.innerHTML="";
   renderHead(c);
   const order=sliceOrder(c);
+  const cols=colunas(c);
 
   if(c.consolidado){
     c.rows.forEach(r=>{
-      const tr=el("tr");
+      const tr=el("tr"), cel={};
       const tdN=el("td","l");
       const box=el("div");
       box.style.display="flex";box.style.alignItems="center";box.style.width="100%";
@@ -1894,43 +1948,34 @@ function renderTable(){
       const nm=el("span",null,r.a.name);
       nm.style.overflow="hidden";nm.style.textOverflow="ellipsis";nm.style.whiteSpace="nowrap";
       box.appendChild(chip);box.appendChild(nm);
-      tdN.appendChild(box);tr.appendChild(tdN);
-
-      const tdOr=el("td","l",r.origens.join(", "));
-      tdOr.style.color="var(--muted)";tdOr.style.fontSize="12px";
-      tr.appendChild(tdOr);
-
-      tr.appendChild(el("td",null,fmtQty(r.qty)));
-      tr.appendChild(el("td",null,r.precoNaMoeda>0?fmtCur(r.precoNaMoeda,r.curAtivo):"\u2014"));
-      tr.appendChild(el("td",null,fmtD(c,r.value)));
-      tr.appendChild(el("td",null,fmtSec(c,r.value)));
-      tr.appendChild(el("td",null,fmtPct(r.real)));
+      tdN.appendChild(box);cel.nome=tdN;
+      cel.onde=el("td","l",r.origens.join(", "));
+      cel.onde.style.color="var(--muted)";cel.onde.style.fontSize="12px";
+      cel.qtd=el("td",null,fmtQty(r.qty));
+      cel.cotacao=el("td",null,r.precoNaMoeda>0?fmtCur(r.precoNaMoeda,r.curAtivo):"—");
+      ["valor","valor2","real"].forEach(k=>{cel[k]=el("td");preencher(cel[k],k,c,r);});
+      cols.forEach(k=>tr.appendChild(cel[k]));
       tb.appendChild(tr);
     });
     if(!c.rows.length){
       const tr=el("tr");
       const td=el("td","l","Nenhuma posição ainda. Os ativos aparecem aqui assim que tiverem quantidade.");
-      td.colSpan=7;td.style.color="var(--muted)";td.style.padding="14px 6px";
+      td.colSpan=cols.length;td.style.color="var(--muted)";td.style.padding="14px 6px";
       tr.appendChild(td);tb.appendChild(tr);
     }
     const tf=$("#tfoot");tf.innerHTML="";
     const trT=el("tr");
-    trT.appendChild(el("td","l","Total"));
-    trT.appendChild(el("td"));trT.appendChild(el("td"));trT.appendChild(el("td"));
-    trT.appendChild(el("td",null,fmtD(c,c.total)));
-    trT.appendChild(el("td",null,fmtSec(c,c.total)));
-    trT.appendChild(el("td",null,c.total>0?"100,0%":"0,0%"));
-    for(let i=0;i<7;i++){
-      const cl=trT.children[i];
-      cl.style.color="#FFFFFF";cl.style.fontWeight="700";
-      cl.style.background="#1F3864";
-    }
+    cols.forEach(k=>{
+      const td=el("td",k==="nome"?"l":null);preencherTotal(td,k,c);
+      td.style.color="#FFFFFF";td.style.fontWeight="700";td.style.background="#1F3864";
+      trT.appendChild(td);
+    });
     tf.appendChild(trT);
     return;
   }
 
   c.rows.forEach(r=>{
-    const a=r.a;
+    const a=r.a, cel={};
     const remove=()=>{
       const p=active();p.assets=p.assets.filter(x=>x.id!==a.id);
       if(!p.assets.length&&!c.classes)p.assets.push(newAsset());
@@ -1956,13 +2001,13 @@ function renderTable(){
         sel.onchange=e=>{r.link.refId=e.target.value;touch();renderAll();};
         return sel;
       });
-      tr.appendChild(numCell(limpaNum(a.target*100),v=>{r.link.target=v/100;},"%",58));
+      cel.alvo=numCell(limpaNum(a.target*100),v=>{r.link.target=v/100;},"%",58);
     }else{
       tr=rowShell(r,order,remove,null,()=>{
         return nameField(a);
       });
-      tr.appendChild(numCell(limpaNum(a.target*100),v=>{a.target=v/100;},"%",58));
-      tr.appendChild(numCell(limpaNum(a.qty),v=>{a.qty=v;},"",74));
+      cel.alvo=numCell(limpaNum(a.target*100),v=>{a.target=v/100;},"%",58);
+      cel.qtd=numCell(limpaNum(a.qty),v=>{a.qty=v;},"",74);
       if(podeAuto(a)){
         const td=el("td");
         const cx=el("div","auto");
@@ -1971,44 +2016,28 @@ function renderTable(){
         cx.appendChild(el("span","pt"));
         cx.appendChild(el("span",null,a.price>0?fmtCur(a.price,"BRL"):"—"));
         cx.title="Cotação automática (brapi, atraso de 15 min). Não é editável.";
-        td.appendChild(cx);tr.appendChild(td);
+        td.appendChild(cx);cel.preco=td;
       }else{
-        tr.appendChild(numCell(limpaNum(a.price),v=>{a.price=v;S.pricesAt=Date.now();},"",98));
+        cel.preco=numCell(limpaNum(a.price),v=>{a.price=v;S.pricesAt=Date.now();},"",98);
       }
       const tdCur=el("td");
       const sel=document.createElement("select");sel.className="fill";sel.style.width="74px";
       MOEDAS.forEach(m=>{const o=document.createElement("option");o.value=m[0];
         o.textContent=m[1];if(a.cur===m[0])o.selected=true;sel.appendChild(o);});
       sel.onchange=e=>{a.cur=e.target.value;touch();refresh();};
-      tdCur.appendChild(sel);tr.appendChild(tdCur);
+      tdCur.appendChild(sel);cel.moeda=tdCur;
     }
-
-    tr.appendChild(el("td",null,fmtD(c,r.value)));
-    tr.appendChild(el("td",null,fmtSec(c,r.value)));
-    tr.appendChild(el("td",null,fmtPct(r.real)));
-    tr.appendChild(el("td",r.dev<0?"neg":(r.dev>0?"pos":null),fmtPP(r.dev)));
-    const tdSt=el("td","l");tdSt.appendChild(statusPill(r.status));tr.appendChild(tdSt);
-    tr.appendChild(el("td",null,fmtD(c,r.gap)));
-    const tdAl=el("td",null,fmtD(c,r.alloc));
-    if(r.alloc>0)tdAl.style.fontWeight="650";
-    tr.appendChild(tdAl);
-    if(!c.classes)
-      tr.appendChild(el("td",null,r.priceBRL>0&&r.alloc>0?fmtQty(r.buyQty):"\u2014"));
+    cols.forEach(k=>{
+      if(k==="nome")return;                  // já veio do rowShell
+      if(CALCULADAS[k]){cel[k]=el("td");preencher(cel[k],k,c,r);}
+      tr.appendChild(cel[k]);
+    });
     tb.appendChild(tr);
   });
 
   const tf=$("#tfoot");tf.innerHTML="";
   const tr=el("tr");
-  tr.appendChild(el("td","l","Total"));
-  tr.appendChild(el("td",null,fmtPct(c.targetSum)));
-  if(!c.classes){tr.appendChild(el("td"));tr.appendChild(el("td"));tr.appendChild(el("td"));}
-  tr.appendChild(el("td",null,fmtD(c,c.total)));
-  tr.appendChild(el("td",null,fmtSec(c,c.total)));
-  tr.appendChild(el("td",null,c.total>0?"100,0%":"0,0%"));
-  tr.appendChild(el("td"));tr.appendChild(el("td"));
-  tr.appendChild(el("td",null,fmtD(c,c.gapSum)));
-  tr.appendChild(el("td",null,fmtD(c,c.rows.reduce((s,r)=>s+r.alloc,0))));
-  if(!c.classes)tr.appendChild(el("td"));
+  cols.forEach(k=>{const td=el("td",k==="nome"?"l":null);preencherTotal(td,k,c);tr.appendChild(td);});
   tf.appendChild(tr);
 }
 
@@ -2471,35 +2500,19 @@ function refresh(){
     donut("#donut-real",sliceData(c,r=>r.value));
     return;
   }
-  const off=c.classes?2:5;           // 1a coluna calculada
+  const cols=colunas(c);
   $("#addrow").textContent=c.classes?"+ Classe":"+ Ativo";
   $("#applyalloc").hidden=!c.classes;
   const tb=$("#tbody");
   c.rows.forEach((r,i)=>{
     const tr=tb.children[i];if(!tr)return;
-    tr.children[off+0].textContent=fmtD(c,r.value);
-    tr.children[off+1].textContent=fmtSec(c,r.value);
-    tr.children[off+2].textContent=fmtPct(r.real);
-    tr.children[off+3].textContent=fmtPP(r.dev);
-    tr.children[off+3].className=r.dev<0?"neg":(r.dev>0?"pos":"");
-    tr.children[off+4].innerHTML="";tr.children[off+4].className="l";
-    tr.children[off+4].appendChild(statusPill(r.status));
-    tr.children[off+5].textContent=fmtD(c,r.gap);
-    tr.children[off+6].textContent=fmtD(c,r.alloc);
-    tr.children[off+6].style.fontWeight=r.alloc>0?"650":"";
-    if(!c.classes)
-      tr.children[off+7].textContent=(r.priceBRL>0&&r.alloc>0)?fmtQty(r.buyQty):"\u2014";
+    cols.forEach((k,ix)=>{ if(CALCULADAS[k]&&tr.children[ix])preencher(tr.children[ix],k,c,r); });
     const chip=tr.children[0].querySelector(".chip");
     if(chip)chip.style.background=sliceOrder(c).colorOf(r.a.id);
   });
   const tf=$("#tfoot").children[0];
   if(tf){
-    tf.children[1].textContent=fmtPct(c.targetSum);
-    tf.children[off+0].textContent=fmtD(c,c.total);
-    tf.children[off+1].textContent=fmtSec(c,c.total);
-    tf.children[off+2].textContent=c.total>0?"100,0%":"0,0%";
-    tf.children[off+5].textContent=fmtD(c,c.gapSum);
-    tf.children[off+6].textContent=fmtD(c,c.rows.reduce((s,r)=>s+r.alloc,0));
+    cols.forEach((k,ix)=>{ if(tf.children[ix]&&k!=="nome")preencherTotal(tf.children[ix],k,c); });
   }
   donut("#donut-target",sliceData(c,r=>r.a.target));
   donut("#donut-real",sliceData(c,r=>r.value));

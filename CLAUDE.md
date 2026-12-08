@@ -90,6 +90,17 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
 - **`limpaNum()` na exibição de números.** 0,07 × 100 dá 7.000000000000001.
 - **Durante o arraste, move-se o nó no DOM; não se redesenha a lista.** Recriar os
   elementos cancela o toque no meio do gesto.
+- **Segurar o nome faz duas coisas**, como na tela de início do iPhone: depois de
+  380 ms parado, se o dedo se move, arrasta; se solta sem mover, abre o menu da
+  linha (excluir, duplicar, mover) junto dela. Gesto cancelado pelo sistema
+  (`pointercancel`, quando o iOS decide rolar) nunca abre o menu. Toque rápido
+  continua abrindo a edição.
+- **Ordem das colunas num lugar só: `colunas(c)`.** Cabeçalho, linhas, totais e a
+  atualização parcial (`refresh`) seguem essa lista; nunca use índices fixos de
+  coluna. "% real" fica logo depois do alvo para aparecer no celular sem rolar.
+- **No celular, o nome encolhe** (`max-width` na caixa interna, porque a célula de
+  tabela não fica menor que o texto) para Alvo % e % real caberem na primeira tela.
+  Ao editar, o nome volta a abrir largo.
 - **`alert`, `confirm` e `prompt` não funcionam** dentro do artifact. Diálogos são
   construídos na página. Excluir linha ou carteira é imediato, com *Desfazer* na
   linha de status; o que não tem desfazer (apagar a cópia de dados ilegíveis) usa
@@ -165,7 +176,10 @@ Rode `python3 tools/verificar.py`. Só publique com "Tudo certo" (código 0);
   aporte confere com um cálculo independente em 600 casos; o consolidado soma
   certo e ignora quantidade zero; renda fixa não se funde; números no jeito
   brasileiro; importação malformada não altera nada; dados ilegíveis viram cópia;
-  e, servido em localhost, o service worker não entrega cotação velha sem internet.
+  colunas alinhadas aos cabeçalhos nas três abas; gestos de toque num iPhone
+  emulado (segurar e soltar abre o menu; arrastar, tocar e rolar seguem iguais);
+  Alvo % e % real cabem sem rolar em três tamanhos de iPhone; e, servido em
+  localhost, o service worker não entrega cotação velha sem internet.
 
 Ao mudar o formato dos dados, acrescente o formato anterior como caso em
 `tools/teste_navegador.js` antes de mexer em `applyRaw()`/`migrate()`.
