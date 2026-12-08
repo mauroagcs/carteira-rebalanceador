@@ -125,6 +125,13 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
 - **Preço travado quando a cotação é automática.** Campo vira leitura com ponto
   verde. Se a API falhar, volta a ser editável — nunca deixe o usuário num campo
   vazio e inerte.
+- **Campos numéricos são regravados só sem foco** (`preencherCampo()`), e
+  formatados no jeito brasileiro ao sair (`fmtCampo()`, "1.500,5"). Regravar a cada
+  tecla engolia a vírgula do euro e da libra.
+- **Aviso flutuante (`#toast`) só recebe toque no botão.** O resto deixa o toque
+  passar: cobrindo o pé da tela, ele impedia abrir a linha que estava embaixo. Não
+  aparece com o teclado aberto, nem na busca automática de cotações ao abrir; o
+  rodapé da página recebe a mensagem sempre.
 
 ## Gráficos
 
@@ -136,7 +143,14 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
 - O usuário dispensou explicitamente a separação para daltonismo. Priorize
   distinção em visão normal.
 - O gráfico de distância do alvo é **HTML, não SVG**: um SVG com texto encolhe
-  junto no celular e fica ilegível.
+  junto no celular e fica ilegível. Pelo mesmo motivo, o centro das roscas é um
+  `div` por cima do SVG. O gráfico de distância vai do mais abaixo do alvo ao mais
+  acima e omite linhas sem alvo e sem posição.
+- Legenda das roscas usa o código como o usuário escreveu (`rotuloCurto()`); o nome
+  inteiro fica no `title`. No celular as duas roscas ficam lado a lado.
+- **"Comprar este mês" (`#compras`)** repete a conta da tabela (`r.alloc`), só com
+  quem recebe algo, do maior valor ao menor. Na aba de classes vira "Dividir o
+  aporte"; no consolidado e com aporte zero some.
 
 ## Lista de ativos
 
@@ -182,7 +196,9 @@ Rode `python3 tools/verificar.py`. Só publique com "Tudo certo" (código 0);
   colunas alinhadas aos cabeçalhos nas três abas; gestos de toque num iPhone
   emulado (segurar e soltar abre o menu; arrastar, tocar e rolar seguem iguais);
   o Alvo % cabe sem rolar em três tamanhos de iPhone, mesmo com nome longo; e, servido em
-  localhost, o service worker não entrega cotação velha sem internet.
+  localhost, o service worker não entrega cotação velha sem internet; a lista de
+  compras fecha no aporte, roscas e distância do alvo no formato certo, campos
+  com milhar, euro aceita vírgula e o aviso flutuante desfaz.
 
 Ao mudar o formato dos dados, acrescente o formato anterior como caso em
 `tools/teste_navegador.js` antes de mexer em `applyRaw()`/`migrate()`.

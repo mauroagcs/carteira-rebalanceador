@@ -183,8 +183,54 @@
   @media (max-width:900px){.charts{grid-template-columns:1fr}}
   .ctitle{font-size:13px;font-weight:650;margin:0 0 2px}
   .cnote{font-size:11.5px;color:var(--muted);margin:0 0 10px}
-  .legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font-size:12px;color:var(--ink2)}
-  .legend span.k{display:inline-flex;align-items:center;gap:6px}
+  /* legenda em lista: nome à esquerda, percentual alinhado à direita */
+  .legend{display:grid;grid-template-columns:1fr;gap:5px 18px;margin-top:12px;font-size:12px;color:var(--ink2)}
+  @media (min-width:700px){.legend{grid-template-columns:1fr 1fr}}
+  .legend .k{display:flex;align-items:center;gap:6px;min-width:0}
+  .legend .k .ln{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .legend .k .lp{flex:0 0 auto;font-variant-numeric:tabular-nums;color:var(--ink)}
+  /* centro da rosca em HTML: texto em SVG encolhe junto no celular */
+  .donutbox{position:relative;max-width:282px;margin:0 auto}
+  .donutbox svg{display:block;width:100%}
+  .dcentro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;pointer-events:none;text-align:center}
+  .dcentro .d1{font-size:12px;color:var(--muted)}
+  .dcentro .d2{font-size:15px;font-weight:650;font-variant-numeric:tabular-nums}
+  /* celular: as duas roscas lado a lado, menores */
+  @media (max-width:600px){
+    .charts{grid-template-columns:1fr 1fr;gap:10px}
+    .charts .card{padding:12px}
+    .charts .ctitle + .cnote{display:none}   /* a explicação; o aviso de sem dados fica */
+    .donutbox{max-width:150px}
+    .dcentro .d2{font-size:12px}
+    .dcentro .d1{font-size:11px}
+    .legend{font-size:11.5px}
+  }
+  /* "Comprar este mês" */
+  .compras{margin-top:12px}
+  .compras h2{font-size:13px;font-weight:650;margin:0 0 2px}
+  .compras .sub{font-size:11.5px;color:var(--muted);margin:0 0 10px}
+  .compras ol{list-style:none;margin:0;padding:0}
+  .compras li{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--grid)}
+  .compras li:first-child{border-top:none}
+  .compras .cn{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+  .compras .cv{flex:0 0 auto;font-weight:650;font-variant-numeric:tabular-nums;font-size:14px}
+  .compras .cq{flex:0 0 auto;width:64px;text-align:right;color:var(--muted);font-size:12px;
+    font-variant-numeric:tabular-nums}
+  .compras .tot{display:flex;justify-content:space-between;margin-top:6px;padding-top:8px;
+    border-top:1px solid var(--axis);font-size:12.5px;color:var(--ink2)}
+  /* aviso flutuante (Desfazer etc.), no rodapé da tela */
+  /* left/right 0 + margin auto: com left:50% a largura se limitava à metade da tela */
+  .toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:calc(16px + env(safe-area-inset-bottom));z-index:85;
+    transform:translateY(20px);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;
+    display:flex;align-items:center;gap:12px;max-width:min(92vw,520px);padding:10px 12px 10px 16px;
+    border-radius:12px;background:var(--ink);color:var(--surface);font-size:13.5px;
+    box-shadow:0 10px 30px rgba(0,0,0,.28)}
+  /* só o botão recebe toque: o resto do aviso deixa passar para a linha que estiver embaixo */
+  .toast.on{opacity:1;transform:none}
+  .toast.on .btn{pointer-events:auto}
+  .toast .btn{background:transparent;color:var(--surface);border-color:color-mix(in srgb,var(--surface) 45%,transparent);
+    flex:0 0 auto;font-weight:650}
   svg{display:block;max-width:100%;height:auto}
   .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);
     padding:6px 9px;border-radius:7px;font-size:12px;opacity:0;transition:opacity .1s;z-index:50;
@@ -330,6 +376,9 @@
     </div>
   </section>
 
+  <!-- a resposta principal: o que comprar com o aporte, sem rolar a tabela -->
+  <section class="card compras" id="compras" hidden></section>
+
   <div class="card" style="margin-top:12px">
     <div class="row toolbar">
       <span class="count" id="rowcount">—</span>
@@ -338,7 +387,7 @@
         <button class="dots" id="rowmenu" title="Ações desta linha" aria-haspopup="menu">⋮</button>
       </div>
       <div class="spacer"></div>
-      <button class="btn sm" id="applyalloc" hidden>Lançar aporte nas carteiras</button>
+      <button class="btn sm" id="applyalloc" title="Lançar o aporte sugerido no campo de aporte de cada carteira" hidden>Lançar aporte</button>
       <button class="dots" id="tblmenu" title="Mais ações" aria-haspopup="menu">⋯</button>
     </div>
 
@@ -380,20 +429,25 @@
       o quanto falta em cada um. O aporte é repartido proporcionalmente a essas faltas, então quem está
       mais longe do alvo recebe mais. Nenhuma venda é sugerida — o reequilíbrio acontece só com compras.</p>
 
+      <h3>Comprar este mês</h3>
+      <p>Com um aporte preenchido, o bloco logo abaixo dos campos lista só o que comprar, do maior valor
+      para o menor, com a quantidade aproximada ao preço atual. É a mesma conta da tabela.</p>
+
       <h3>Editar e desfazer</h3>
       <p>Toque no nome para editar. Enter ou ✓ concluem; ✕ ou Esc saem sem salvar. Depois de qualquer
-      alteração que possa doer aparece um <em>Desfazer</em> na linha de status, logo abaixo deste bloco.</p>
+      alteração que possa doer aparece um aviso no pé da tela com <em>Desfazer</em>; o mesmo botão fica
+      também na linha de status, logo abaixo deste bloco.</p>
 
       <h3>Excluir, duplicar e reordenar</h3>
       <p>Segure o dedo sobre o nome por um instante e solte: abre um menu ali mesmo para excluir,
-      duplicar ou mover a linha para o topo ou o fim. Excluir tem <em>Desfazer</em> logo abaixo.</p>
+      duplicar ou mover a linha para o topo ou o fim. Excluir tem <em>Desfazer</em>.</p>
       <p>Para reordenar, segure o nome e arraste, ou arraste pela marca colorida à esquerda. A ordem é
       só visual — não muda nenhum cálculo.</p>
 
       <h3>Carteira de classes</h3>
       <p>Cada linha aponta para uma das outras abas e o valor é o total daquela aba — por isso não há
       quantidade nem preço, é um somatório. Defina o aporte do mês ali, veja quanto vai para cada classe
-      e use <em>Lançar aporte nas carteiras</em> para jogar esses valores no campo de aporte de cada aba;
+      e use <em>Lançar aporte</em> para jogar esses valores no campo de aporte de cada aba;
       depois é só abrir cada uma para ver a divisão ativo por ativo.</p>
 
       <h3>Cotações automáticas</h3>
@@ -459,6 +513,7 @@
   </div>
 </div>
 <div class="tip" id="tip"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="menu" id="menu" hidden></div>
 
 <script>
@@ -2227,13 +2282,21 @@ const limpaNum=v=>{
   const n=parseFloat(Number(v||0).toFixed(8));
   return isFinite(n)?n:0;
 };
+/* Valor num campo editável, no jeito brasileiro: 1500 → "1.500", 5.7355 → "5,7355".
+   parseNum() lê de volta exatamente o mesmo número. Vazio quando é zero. */
+const fmtCampo=v=>{
+  const n=limpaNum(v);
+  return n?n.toLocaleString("pt-BR",{maximumFractionDigits:8}):"";
+};
+/* Preenche um campo sem atropelar quem está digitando nele. */
+function preencherCampo(inp,v){ if(document.activeElement!==inp)inp.value=fmtCampo(v); }
 function numCell(val,setter,suffix,w){
   const td=el("td");
   const inp=el("input","fill num");
   inp.style.width=(w||90)+"px";
   inp.inputMode="decimal";
-  const limpo=limpaNum(val);
-  inp.value=limpo?String(limpo).replace(".",","):"";
+  inp.value=fmtCampo(val);
+  inp.addEventListener("blur",()=>{inp.value=fmtCampo(parseNum(inp.value));});
   inp.placeholder="0";
   inp.oninput=e=>{setter(parseNum(e.target.value));touch();refresh();};
   inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.target.blur();}});
@@ -2251,6 +2314,43 @@ function sliceOrder(c){
     map[r.a.id] = i<SLOTS.length ? "var("+SLOTS[i]+")" : corDaCauda(i-SLOTS.length,cauda);
   });
   return {map, colorOf:id=>map[id]||"var(--other)"};
+}
+
+/* ---------- comprar este mês ---------- */
+/* A resposta que o app existe para dar, logo abaixo do aporte: só quem recebe
+   alguma coisa, do maior valor para o menor. Mesma conta da tabela (r.alloc). */
+function renderCompras(c){
+  const box=$("#compras");
+  const lista=c.consolidado?[]:c.rows.filter(r=>r.alloc>0.005).sort((x,y)=>y.alloc-x.alloc);
+  box.hidden=!lista.length;
+  box.innerHTML="";
+  if(!lista.length)return;
+  const order=sliceOrder(c);
+  box.appendChild(el("h2",null,c.classes?"Dividir o aporte":"Comprar este mês"));
+  box.appendChild(el("p","sub",c.classes
+    ? "Quanto vai para cada carteira. Abra cada aba para ver os ativos."
+    : "Só compras, do maior valor para o menor. Quantidade aproximada ao preço atual."));
+  const ol=el("ol");
+  lista.forEach(r=>{
+    const li=el("li");
+    const ch=el("span","chip");ch.style.background=order.colorOf(r.a.id);ch.style.marginRight="0";
+    li.appendChild(ch);
+    const nm=el("span","cn",r.a.name||"(sem nome)");nm.title=r.a.name||"";
+    li.appendChild(nm);
+    if(!c.classes){
+      const q=el("span","cq",r.priceBRL>0
+        ? "≈ "+r.buyQty.toLocaleString("pt-BR",{maximumFractionDigits:r.buyQty<10?2:0}) : "");
+      q.title="Quantidade aproximada, ao preço atual";
+      li.appendChild(q);
+    }
+    li.appendChild(el("span","cv",fmtD(c,r.alloc)));
+    ol.appendChild(li);
+  });
+  box.appendChild(ol);
+  const tot=el("div","tot");
+  tot.appendChild(el("span",null,lista.length+(lista.length===1?" item":" itens")));
+  tot.appendChild(el("span",null,"Total "+fmtD(c,lista.reduce((s,r)=>s+r.alloc,0))));
+  box.appendChild(tot);
 }
 
 /* ---------- tiles ---------- */
@@ -2274,8 +2374,8 @@ function renderSummary(){
   const usadas=moedasUsadas();
   $("#fieldEUR").hidden=!usadas.EUR;
   $("#fieldGBP").hidden=!usadas.GBP;
-  $("#rateEUR").value=S.rateEUR?String(S.rateEUR).replace(".",","):"";
-  $("#rateGBP").value=S.rateGBP?String(S.rateGBP).replace(".",","):"";
+  preencherCampo($("#rateEUR"),S.rateEUR);   // antes regravava a cada tecla e engolia a vírgula
+  preencherCampo($("#rateGBP"),S.rateGBP);
   $("#sumTotal").textContent=fmtD(c,c.total);
   $("#sumSub").textContent = (c.disp!=="BRL"||c.rate>0)
     ? fmtSec(c,c.total)
@@ -2357,19 +2457,22 @@ function renderAlerts(){
 }
 
 /* ---------- donut ---------- */
-function donut(container,data){
+/* "R$ 152,3 mil", "US$ 1,2 mi": cabe no centro da rosca. */
+function fmtCompacto(c,v){
+  return SIMBOLO[c.disp||"BRL"]+" "+emDisp(c,v).toLocaleString("pt-BR",{notation:"compact",maximumFractionDigits:1});
+}
+function donut(container,data,centro){
   const box=$(container);box.innerHTML="";
   const total=data.reduce((s,d)=>s+d.v,0);
   if(total<=0){
     const e=el("p","cnote","Sem dados ainda — preencha os alvos e as posições.");
     box.appendChild(e);return;
   }
-  const W=248,H=248,cx=124,cy=124,R=100,r=61;
+  const W=248,H=248,cx=124,cy=124,R=100,r=68;   // furo largo: o centro leva o total
   const ns="http://www.w3.org/2000/svg";
   const svg=document.createElementNS(ns,"svg");
   svg.setAttribute("viewBox","0 0 "+W+" "+H);
   svg.setAttribute("role","img");
-  svg.style.maxWidth="282px";svg.style.margin="0 auto";
   let ang=-Math.PI/2;
   data.forEach(d=>{
     const frac=d.v/total, sweep=frac*Math.PI*2, end=ang+sweep;
@@ -2385,27 +2488,25 @@ function donut(container,data){
     svg.appendChild(path);
     ang=end;
   });
-  const big=document.createElementNS(ns,"text");
-  big.setAttribute("x",cx);big.setAttribute("y",cy-2);
-  big.setAttribute("text-anchor","middle");
-  big.setAttribute("font-size","15");big.setAttribute("font-weight","650");
-  big.setAttribute("fill","var(--ink)");
-  big.textContent=data.length+(data.length===1?" fatia":" fatias");
-  svg.appendChild(big);
-  const sm=document.createElementNS(ns,"text");
-  sm.setAttribute("x",cx);sm.setAttribute("y",cy+15);
-  sm.setAttribute("text-anchor","middle");
-  sm.setAttribute("font-size","11");sm.setAttribute("fill","var(--muted)");
-  sm.textContent="100%";
-  svg.appendChild(sm);
-  box.appendChild(svg);
+  // centro em HTML, por cima do SVG: texto dentro do SVG encolhe junto no celular
+  const wrap=el("div","donutbox");
+  wrap.appendChild(svg);
+  if(centro){
+    const ct=el("div","dcentro");
+    ct.appendChild(el("span","d1",centro[0]));
+    ct.appendChild(el("span","d2",centro[1]));
+    wrap.appendChild(ct);
+  }
+  box.appendChild(wrap);
 
   const lg=el("div","legend");
   data.forEach(d=>{
     const k=el("span","k");
+    k.title=d.n+" · "+fmtPct(d.v/total);
     const c=el("span","chip");c.style.background=d.c;c.style.marginRight="0";
     k.appendChild(c);
-    k.appendChild(document.createTextNode(d.n+" "+fmtPct(d.v/total)));
+    k.appendChild(el("span","ln",d.s||d.n));
+    k.appendChild(el("span","lp",fmtPct(d.v/total)));
     lg.appendChild(k);
   });
   box.appendChild(lg);
@@ -2417,6 +2518,12 @@ function arc(cx,cy,R,r,a0,a1){
   return ["M",x0,y0,"A",R,R,0,large,1,x1,y1,"L",x2,y2,"A",r,r,0,large,0,x3,y3,"Z"].join(" ");
 }
 
+/* Na legenda, o código basta ("ITSA4"), escrito como o usuário escreveu; o nome
+   inteiro fica no title. Sem código (renda fixa, nome livre), vai o nome. */
+function rotuloCurto(nome){
+  const n=(nome||"").trim(), tk=tickerOf(n);
+  return tk?n.slice(0,tk.length):(n||"(sem nome)");
+}
 function sliceData(c,valueFn){
   const order=sliceOrder(c);
   const named=c.rows.filter(r=>valueFn(r)>0);
@@ -2424,7 +2531,8 @@ function sliceData(c,valueFn){
   const keep=[],rest=[];
   named.forEach(r=>{ (valueFn(r)/soma>=LIMIAR_OUTROS?keep:rest).push(r); });
   keep.sort((x,y)=>valueFn(y)-valueFn(x));
-  const out=keep.map(r=>({n:r.a.name||"(sem nome)",v:valueFn(r),raw:r.value,c:order.colorOf(r.a.id)}));
+  const out=keep.map(r=>({n:r.a.name||"(sem nome)",s:c.classes?null:rotuloCurto(r.a.name),
+                          v:valueFn(r),raw:r.value,c:order.colorOf(r.a.id)}));
   if(rest.length){
     // o que fica abaixo do corte é somado por categoria, não num "Outros" único
     const porCat={}, ordem=[];
@@ -2446,7 +2554,8 @@ function sliceData(c,valueFn){
 /* ---------- desvio ---------- */
 function renderDev(){
   const c=compute(),box=$("#dev");box.innerHTML="";
-  const rows=c.rows.filter(r=>(r.a.name||"").trim()||r.value>0);
+  // sem alvo e sem posição não há distância a mostrar; ordem: quem mais precisa primeiro
+  const rows=c.rows.filter(r=>r.a.target>0||r.value>0).sort((x,y)=>x.dev-y.dev);
   if(!rows.length||c.total<=0){
     box.appendChild(el("p","cnote","Sem posições lançadas ainda."));return;
   }
@@ -2505,9 +2614,10 @@ function refresh(){
   const c=compute();
   renderSummary();renderAlerts();
   ajustarModo(c);
+  renderCompras(c);
   if(c.consolidado){                 // tudo é calculado: redesenha e sai
     renderTable();
-    donut("#donut-real",sliceData(c,r=>r.value));
+    donut("#donut-real",sliceData(c,r=>r.value),["Total",fmtCompacto(c,c.total)]);
     return;
   }
   const cols=colunas(c);
@@ -2524,8 +2634,10 @@ function refresh(){
   if(tf){
     cols.forEach((k,ix)=>{ if(tf.children[ix]&&k!=="nome")preencherTotal(tf.children[ix],k,c); });
   }
-  donut("#donut-target",sliceData(c,r=>r.a.target));
-  donut("#donut-real",sliceData(c,r=>r.value));
+  const comAlvo=c.rows.filter(r=>r.a.target>0).length;
+  donut("#donut-target",sliceData(c,r=>r.a.target),
+        ["Alvo",comAlvo+(c.classes?(comAlvo===1?" classe":" classes"):(comAlvo===1?" ativo":" ativos"))]);
+  donut("#donut-real",sliceData(c,r=>r.value),["Hoje",fmtCompacto(c,c.total)]);
   renderDev();
   const nm=selectedRowName();
   $("#rowsel").classList.toggle("on",!!nm);
@@ -2533,8 +2645,8 @@ function refresh(){
 }
 function renderAll(){
   renderTabs();
-  $("#rate").value=S.rate?String(S.rate).replace(".",","):"";
-  $("#contrib").value=active().contribution?String(active().contribution).replace(".",","):"";
+  preencherCampo($("#rate"),S.rate);
+  preencherCampo($("#contrib"),active().contribution);
   $("#contribCur").value=active().cur||"BRL";
   renderTable();refresh();
 }
@@ -2544,6 +2656,9 @@ $("#rate").oninput=e=>{S.rate=parseNum(e.target.value);touch();refresh();};
 $("#rateEUR").oninput=e=>{S.rateEUR=parseNum(e.target.value);touch();refresh();};
 $("#rateGBP").oninput=e=>{S.rateGBP=parseNum(e.target.value);touch();refresh();};
 $("#contrib").oninput=e=>{active().contribution=parseNum(e.target.value);touch();refresh();};
+["#rate","#rateEUR","#rateGBP","#contrib"].forEach(sel=>{
+  $(sel).addEventListener("blur",e=>{e.target.value=fmtCampo(parseNum(e.target.value));});
+});
 $("#contribCur").onchange=e=>{
   const p=active(), antiga=p.cur||"BRL", nova=e.target.value;
   const rA=rateOf(antiga)>0?rateOf(antiga):1, rN=rateOf(nova)>0?rateOf(nova):1;
@@ -2660,15 +2775,37 @@ function flashUndo(msg){
   s.textContent="";
   s.appendChild(document.createTextNode(msg));
   const b=el("button","btn sm","Desfazer");
-  b.onclick=doUndo;
+  b.onclick=()=>{esconderToast();doUndo();};
   s.appendChild(b);
+  mostrarToast(msg,{label:"Desfazer",fn:doUndo});
   clearTimeout(flash.t);
   flash.t=setTimeout(()=>{s.textContent=statusLine();},15000);
 }
-function flash(msg){
+/* discreto: só no rodapé, sem aviso flutuante (a busca automática ao abrir). */
+function flash(msg,discreto){
   const s=$("#status");s.textContent=msg;
   clearTimeout(flash.t);flash.t=setTimeout(()=>{s.textContent=statusLine();},3500);
+  if(!discreto)mostrarToast(msg);
 }
+/* Aviso flutuante no pé da tela, perto de onde a pessoa está, e não no rodapé da
+   página. Com o teclado aberto não aparece (no iOS, elementos fixos se deslocam);
+   o rodapé da página continua recebendo a mensagem de qualquer forma. */
+function mostrarToast(msg,acao){
+  const vv=window.visualViewport;
+  if(vv&&vv.height<window.innerHeight-120)return;     // teclado aberto
+  const t=$("#toast");
+  t.innerHTML="";
+  t.appendChild(el("span",null,msg));
+  if(acao){
+    const b=el("button","btn sm",acao.label);
+    b.onclick=()=>{esconderToast();acao.fn();};
+    t.appendChild(b);
+  }
+  t.classList.add("on");
+  clearTimeout(mostrarToast.t);
+  mostrarToast.t=setTimeout(esconderToast,acao?8000:3500);
+}
+function esconderToast(){$("#toast").classList.remove("on");}
 
 /* ---------- cotações automáticas ---------- */
 /* Só funciona fora do artifact: a sandbox da Claude bloqueia requisições de rede.
@@ -2782,7 +2919,7 @@ async function atualizarAutomatico(manual){
   else{
     const faltam=Object.keys(S.semCotacao||{});
     flash(moedas+" cotação(ões) de moeda e "+precos+" preço(s) atualizados"+
-      (faltam.length?" · sem retorno para: "+faltam.join(", "):"")+".");
+      (faltam.length?" · sem retorno para: "+faltam.join(", "):"")+".", !manual);
   }
 }
 

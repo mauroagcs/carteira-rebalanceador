@@ -609,6 +609,89 @@ async function testeToque(browser) {
 
     // 15. Service worker: sem internet, não devolve cotação antiga como nova.
     await testeServiceWorker(browser);
+
+    // 16. Telas de leitura: "Comprar este mês", roscas, distância do alvo, campos
+    //     formatados e o aviso flutuante com Desfazer.
+    {
+      const { ctx, pg, erros } = await abrir(browser, ESTADO_ATUAL);
+      const r = await pg.evaluate(() => {
+        const out = {};
+        const lerCompras = () => {
+          const box = $("#compras");
+          return { oculto: box.hidden, titulo: (box.querySelector("h2") || {}).textContent,
+            valores: [...box.querySelectorAll("li .cv")].map(e => parseNum(e.textContent.replace(/[^\d.,-]/g, ""))),
+            nomes: [...box.querySelectorAll("li .cn")].map(e => e.textContent) };
+        };
+        // Ações BR: aporte 1500,50 — lista fecha no aporte, em ordem decrescente, sem quem não recebe
+        const c = compute();
+        out.br = lerCompras();
+        out.brEsperado = c.rows.filter(r => r.alloc > 0.005).length;
+        out.brSoma = Math.round(out.br.valores.reduce((s, v) => s + v, 0) * 100);
+        out.brOrdem = out.br.valores.every((v, i, a) => !i || a[i - 1] >= v);
+        // distância do alvo: ordem crescente de desvio; linha sem alvo e sem posição fica de fora
+        active().assets.push({ id: "vazio", name: "VAZIO3", target: 0, qty: 0, price: 5, cur: "BRL" });
+        refresh();
+        const nomesDev = [...document.querySelectorAll("#dev .devrow .nm")].map(e => e.textContent);
+        const cc = compute();
+        const esperadoDev = cc.rows.filter(r => r.a.target > 0 || r.value > 0)
+          .sort((x, y) => x.dev - y.dev).map(r => r.a.name);
+        out.dev = JSON.stringify(nomesDev) === JSON.stringify(esperadoDev) && !nomesDev.includes("VAZIO3");
+        active().assets.pop(); refresh();
+        // legenda com o código como foi escrito e centro da rosca em HTML
+        out.legenda = [...document.querySelectorAll("#donut-target .legend .ln")].map(e => e.textContent);
+        out.centro = [...document.querySelectorAll("#donut-target .dcentro span")].map(e => e.textContent);
+        out.textoSvg = document.querySelectorAll("#charts svg text").length;
+        // aporte zero esconde a lista
+        active().contribution = 0; refresh(); out.zero = lerCompras().oculto;
+        active().contribution = 1500.5; refresh();
+        // classes: outro título; consolidado: sem lista
+        S.activeId = "cls"; renderAll(); out.cls = lerCompras();
+        S.activeId = "cons"; renderAll(); out.cons = lerCompras().oculto;
+        S.activeId = "cart_br"; renderAll();
+        // campos: formatados com milhar e lidos de volta iguais
+        out.campos = [1500.5, 1500, 5.7355, 0.5, 1234567.89, 0.00012345].every(v => parseNum(fmtCampo(v)) === v);
+        out.contrib = $("#contrib").value;
+        return out;
+      });
+      // digitar "6,5" no euro: antes o app regravava o campo a cada tecla e a vírgula sumia
+      await pg.evaluate(() => { $("#fieldEUR").hidden = false; });
+      await pg.fill("#rateEUR", ""); await pg.type("#rateEUR", "6,5");
+      const eur = await pg.evaluate(() => ({ v: $("#rateEUR").value, s: S.rateEUR }));
+      // aviso flutuante: aparece com Desfazer, e o Desfazer dele devolve a linha
+      const t = await pg.evaluate(async () => {
+        document.activeElement.blur();
+        const antes = active().assets.length;
+        selId = active().assets[0].id;
+        rowMenuItems().find(i => /^Excluir/.test(i.label)).fn();
+        const on = $("#toast").classList.contains("on");
+        const btn = $("#toast button");
+        const depois = active().assets.length;
+        if (btn) btn.click();
+        return { on, botao: btn && btn.textContent, antes, depois, voltou: active().assets.length };
+      });
+      const prob = [];
+      if (r.br.oculto || r.br.titulo !== "Comprar este mês") prob.push("lista de compras não apareceu: " + JSON.stringify(r.br));
+      if (r.br.valores.length !== r.brEsperado) prob.push("lista de compras com itens a mais ou a menos");
+      if (Math.abs(r.brSoma - 150050) > 1) prob.push("lista de compras soma " + r.brSoma / 100 + ", aporte 1500,50");
+      if (!r.brOrdem) prob.push("lista de compras fora de ordem");
+      if (!r.zero) prob.push("lista de compras aparece com aporte zero");
+      if (r.cls.oculto || r.cls.titulo !== "Dividir o aporte") prob.push("aba de classes sem 'Dividir o aporte'");
+      if (!r.cons) prob.push("consolidado mostra lista de compras");
+      if (!r.dev) prob.push("distância do alvo fora de ordem ou com linha vazia");
+      if (!r.legenda.includes("ITSA4") || !r.legenda.includes("KLBN11")) prob.push("legenda sem o código curto: " + r.legenda);
+      if (r.centro[0] !== "Alvo" || !/3 ativos/.test(r.centro[1])) prob.push("centro da rosca: " + r.centro);
+      if (r.textoSvg) prob.push("texto dentro do SVG da rosca (encolhe no celular)");
+      if (!r.campos) prob.push("campo formatado não volta ao mesmo número");
+      if (r.contrib !== "1.500,5") prob.push("aporte exibido como " + r.contrib);
+      if (eur.s !== 6.5 || eur.v !== "6,5") prob.push("euro digitado virou " + JSON.stringify(eur));
+      if (!t.on || t.botao !== "Desfazer" || t.depois !== t.antes - 1 || t.voltou !== t.antes)
+        prob.push("aviso com Desfazer: " + JSON.stringify(t));
+      prob.push(...erros);
+      if (prob.length) falhou("telas de leitura", prob.join("\n        "));
+      else ok("comprar este mês fecha no aporte e em ordem; roscas com centro e código; distância ordenada; " +
+              "campos com milhar; euro aceita vírgula; aviso flutuante desfaz");
+      await ctx.close();
+    }
   } catch (e) {
     falhou("execução dos testes", e && e.stack || String(e));
   } finally {
