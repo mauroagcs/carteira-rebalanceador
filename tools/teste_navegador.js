@@ -548,7 +548,7 @@ async function testeToque(browser) {
         const conferir = aba => {
           const c = compute(), ths = document.querySelectorAll("#headrow th").length;
           const real = col(c.consolidado ? "% da carteira" : "% real");
-          if (real !== (c.consolidado ? 1 : 2)) p.push(aba + ": % real na coluna " + real);
+          if (real < 0) p.push(aba + ": coluna de % não encontrada");
           [...document.querySelectorAll("#tbody tr")].forEach((tr, i) => {
             if (tr.children.length !== ths) p.push(aba + ": linha " + i + " tem " + tr.children.length + " células e " + ths + " cabeçalhos");
             if (txt(tr.children[real]) !== fmtPct(c.rows[i].real)) p.push(aba + ": % real da linha " + i + " = " + txt(tr.children[real]));
@@ -575,14 +575,14 @@ async function testeToque(browser) {
         return p;
       });
       if (prob.length) falhou("colunas da tabela", prob.slice(0, 8).join("\n        "));
-      else ok("colunas: cada célula embaixo do seu cabeçalho nas três abas; % real logo após o alvo");
+      else ok("colunas: cada célula embaixo do seu cabeçalho nas três abas");
       await ctx.close();
     }
 
     // 13. Toque no iPhone: segurar o nome abre o menu; arrastar, tocar e rolar seguem iguais.
     await testeToque(browser);
 
-    // 14. No iPhone, Alvo % e % real cabem na tela sem rolar para o lado.
+    // 14. No iPhone, o Alvo % cabe na tela sem rolar para o lado, mesmo com nome longo.
     {
       const { devices } = require("playwright");
       const larguras = [];
@@ -590,11 +590,13 @@ async function testeToque(browser) {
         if (!devices[d]) continue;
         const ctx = await browser.newContext(devices[d]); const pg = await ctx.newPage();
         await pg.route(/^https?:/, r => r.abort());
-        await pg.addInitScript(s => localStorage.setItem("carteira_state", s), JSON.stringify(ESTADO_ATUAL));
+        const longo = JSON.parse(JSON.stringify(ESTADO_ATUAL));
+        longo.portfolios[2].assets[0].name = "SAUD3 — Bradsaúde (ex-Odontoprev) participações e outros";
+        await pg.addInitScript(s => localStorage.setItem("carteira_state", s), JSON.stringify(longo));
         await pg.goto(URL_APP); await pg.waitForTimeout(500);
         larguras.push(await pg.evaluate(nome => {
           const box = document.querySelector(".tablebox").getBoundingClientRect();
-          const th = [...document.querySelectorAll("#headrow th")].find(t => t.textContent === "% real");
+          const th = [...document.querySelectorAll("#headrow th")].find(t => t.textContent === "Alvo %");
           return { nome, sobra: Math.round(box.right - th.getBoundingClientRect().right) };
         }, d));
         await ctx.close();
@@ -602,7 +604,7 @@ async function testeToque(browser) {
       const fora = larguras.filter(l => l.sobra < 0);
       if (!larguras.length) falhou("largura no iPhone", "nenhum aparelho de teste disponível");
       else if (fora.length) falhou("largura no iPhone", fora.map(l => l.nome + ": falta " + (-l.sobra) + " px").join("; "));
-      else ok("no iPhone (" + larguras.map(l => l.nome).join(", ") + "), Alvo % e % real cabem sem rolar");
+      else ok("no iPhone (" + larguras.map(l => l.nome).join(", ") + "), o Alvo % cabe sem rolar, mesmo com nome longo");
     }
 
     // 15. Service worker: sem internet, não devolve cotação antiga como nova.

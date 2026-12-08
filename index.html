@@ -245,13 +245,14 @@
     table{min-width:1080px}
     .edbtn{font-size:15px;padding:6px 10px}
   }
-  /* Celular: o nome encolhe (corta com "…", o código continua visível) para que
-     Alvo % e % real caibam sem rolar a tabela. Ao editar, volta a abrir largo. */
+  /* Celular: o nome tem um teto de largura (corta com "…", o código continua
+     visível) para que o Alvo % caiba sempre na primeira tela. Sem o teto, um nome
+     longo alargava a coluna e empurrava o alvo para fora. Ao editar, abre largo. */
   @media (pointer: coarse) and (max-width: 600px){
     #tbl th:first-child,#tbl td:first-child{
-      width:clamp(120px,calc(100vw - 232px),234px);min-width:clamp(120px,calc(100vw - 232px),234px)}
+      width:clamp(120px,calc(100vw - 160px),234px);min-width:clamp(120px,calc(100vw - 160px),234px)}
     /* a célula não fica menor que o texto dentro dela: limita-se a caixa interna */
-    #tbl:not(.editing) td:first-child > div{max-width:clamp(108px,calc(100vw - 244px),222px)}
+    #tbl:not(.editing) td:first-child > div{max-width:clamp(108px,calc(100vw - 172px),222px)}
   }
 
   /* autocomplete */
@@ -1413,13 +1414,12 @@ function statusPill(st){
 }
 
 function moedaSecundaria(disp){return disp==="BRL"?"USD":"BRL";}
-/* Ordem das colunas, num lugar só. O "% real" fica logo depois do alvo para
-   aparecer no celular sem rolar a tabela para o lado. Para mudar a ordem,
-   mexa só aqui: cabeçalho, linhas, totais e atualização seguem esta lista. */
+/* Ordem das colunas, num lugar só. Para mudar a ordem, mexa só aqui:
+   cabeçalho, linhas, totais e atualização seguem esta lista. */
 function colunas(c){
-  if(c.consolidado) return ["nome","real","onde","qtd","cotacao","valor","valor2"];
-  if(c.classes) return ["nome","alvo","real","valor","valor2","desvio","situacao","falta","aporte"];
-  return ["nome","alvo","real","qtd","preco","moeda","valor","valor2","desvio","situacao","falta","aporte","comprar"];
+  if(c.consolidado) return ["nome","onde","qtd","cotacao","valor","valor2","real"];
+  if(c.classes) return ["nome","alvo","valor","valor2","real","desvio","situacao","falta","aporte"];
+  return ["nome","alvo","qtd","preco","moeda","valor","valor2","real","desvio","situacao","falta","aporte","comprar"];
 }
 function cabecalhos(c){
   const s1=SIMBOLO[c.disp], s2=SIMBOLO[moedaSecundaria(c.disp)];

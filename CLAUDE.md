@@ -97,10 +97,11 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
   continua abrindo a edição.
 - **Ordem das colunas num lugar só: `colunas(c)`.** Cabeçalho, linhas, totais e a
   atualização parcial (`refresh`) seguem essa lista; nunca use índices fixos de
-  coluna. "% real" fica logo depois do alvo para aparecer no celular sem rolar.
-- **No celular, o nome encolhe** (`max-width` na caixa interna, porque a célula de
-  tabela não fica menor que o texto) para Alvo % e % real caberem na primeira tela.
-  Ao editar, o nome volta a abrir largo.
+  coluna.
+- **No celular, o nome tem teto de largura** (`max-width` na caixa interna, porque
+  a célula de tabela não fica menor que o texto): sem ele, um nome longo alargava a
+  coluna e empurrava o Alvo % para fora da tela. A largura é a de antes (~230 px
+  num iPhone de 390 pt); só não cresce mais. Ao editar, o nome abre largo.
 - **`alert`, `confirm` e `prompt` não funcionam** dentro do artifact. Diálogos são
   construídos na página. Excluir linha ou carteira é imediato, com *Desfazer* na
   linha de status; o que não tem desfazer (apagar a cópia de dados ilegíveis) usa
@@ -178,7 +179,7 @@ Rode `python3 tools/verificar.py`. Só publique com "Tudo certo" (código 0);
   brasileiro; importação malformada não altera nada; dados ilegíveis viram cópia;
   colunas alinhadas aos cabeçalhos nas três abas; gestos de toque num iPhone
   emulado (segurar e soltar abre o menu; arrastar, tocar e rolar seguem iguais);
-  Alvo % e % real cabem sem rolar em três tamanhos de iPhone; e, servido em
+  o Alvo % cabe sem rolar em três tamanhos de iPhone, mesmo com nome longo; e, servido em
   localhost, o service worker não entrega cotação velha sem internet.
 
 Ao mudar o formato dos dados, acrescente o formato anterior como caso em
