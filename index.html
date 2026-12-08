@@ -114,6 +114,11 @@
   .btn:hover{border-color:var(--axis)}
   .btn.primary{background:var(--ink);color:var(--surface);border-color:var(--ink)}
   .btn.sm{padding:4px 9px;font-size:12px}
+  .addbottom{display:block;width:100%;margin-top:10px;padding:10px;border-radius:9px;cursor:pointer;
+    border:1px dashed var(--axis);background:transparent;color:var(--ink2);font:inherit;font-weight:600;
+    font-size:13px}
+  .addbottom:hover{border-color:var(--ink2);color:var(--ink);background:color-mix(in srgb,var(--grid) 30%,transparent)}
+  .addbottom[hidden]{display:none}
   .btn.icon{padding:4px 8px;color:var(--muted);line-height:1}
   .btn.icon:hover{color:var(--critical);border-color:var(--critical)}
 
@@ -244,6 +249,7 @@
     #tbl.editing th:first-child,#tbl.editing td:first-child{width:320px;min-width:320px}
     table{min-width:1080px}
     .edbtn{font-size:15px;padding:6px 10px}
+    .addbottom{font-size:15px;padding:12px}
   }
   /* Celular: o nome tem um teto de largura (corta com "…", o código continua
      visível) para que o Alvo % caiba sempre na primeira tela. Sem o teto, um nome
@@ -333,7 +339,6 @@
       </div>
       <div class="spacer"></div>
       <button class="btn sm" id="applyalloc" hidden>Lançar aporte nas carteiras</button>
-      <button class="btn sm primary" id="addrow">+ Ativo</button>
       <button class="dots" id="tblmenu" title="Mais ações" aria-haspopup="menu">⋯</button>
     </div>
 
@@ -344,6 +349,8 @@
         <tfoot id="tfoot"></tfoot>
       </table>
     </div>
+    <!-- embaixo da lista: a linha nova aparece logo acima, perto do dedo -->
+    <button class="addbottom" id="addrow">+ Ativo</button>
   </div>
 
   <div class="charts" id="charts">
