@@ -28,7 +28,7 @@ BR_ACOES = [
 ("DXCO3","Dexco"),("EGIE3","Engie Brasil"),
 ("ELMD3","Eletromidia"),("ENEV3","Eneva"),("ENGI11","Energisa"),
 ("EQTL3","Equatorial"),("EVEN3","Even"),("EZTC3","EZTEC"),("FESA4","Ferbasa"),
-("FLRY3","Fleury"),("GGBR4","Gerdau PN"),("GMAT3","Grupo Mateus"),("GOAU4","Metalúrgica Gerdau"),
+("FLRY3","Fleury"),("GGBR4","Gerdau PN"),("GMAT3","Grupo Mateus"),("GGPS3","GPS"),("GOAU4","Metalúrgica Gerdau"),
 ("GOLL4","Gol"),("GRND3","Grendene"),("GUAR3","Guararapes"),("HAPV3","Hapvida"),
 ("HBSA3","Hidrovias do Brasil"),("HYPE3","Hypera"),("IGTI11","Iguatemi"),("INTB3","Intelbras"),
 ("IRBR3","IRB Brasil"),("ITSA3","Itaúsa ON"),("ITSA4","Itaúsa PN"),("ITUB3","Itaú Unibanco ON"),
