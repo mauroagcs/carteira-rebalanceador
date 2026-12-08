@@ -674,15 +674,18 @@ async function testeCotacoes(browser, plano) {
           selId = active().assets[0].id; paintSel();            // barra com a linha selecionada
           const tb = document.querySelector(".toolbar"), bt = $("#buscarprecos");
           return { nome, sobra: Math.round(box.right - th.getBoundingClientRect().right),
-                   barra: tb.scrollWidth <= tb.clientWidth && bt.offsetHeight <= 40 && !bt.hidden };
+                   barra: tb.scrollWidth <= tb.clientWidth && bt.offsetHeight <= 40 && !bt.hidden,
+                   moeda: Math.round(document.querySelector("#tbl select.moeda").getBoundingClientRect().width) };
         }, d));
         await ctx.close();
       }
       const fora = larguras.filter(l => l.sobra < 0);
       const barra = larguras.filter(l => !l.barra);
+      const moeda = larguras.filter(l => !(l.moeda > 0 && l.moeda <= 64));
       if (!larguras.length) falhou("largura no iPhone", "nenhum aparelho de teste disponível");
       else if (fora.length) falhou("largura no iPhone", fora.map(l => l.nome + ": falta " + (-l.sobra) + " px").join("; "));
       else if (barra.length) falhou("barra da tabela no iPhone", "quebra ou transborda em " + barra.map(l => l.nome).join(", "));
+      else if (moeda.length) falhou("caixa da moeda no iPhone", moeda.map(l => l.nome + ": " + l.moeda + " px").join("; "));
       else ok("no iPhone (" + larguras.map(l => l.nome).join(", ") + "), o Alvo % cabe sem rolar, mesmo com nome longo, e a barra com ↻ Preços não quebra");
     }
 

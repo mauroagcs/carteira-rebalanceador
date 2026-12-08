@@ -110,6 +110,10 @@
     padding:6px 8px;width:100%;min-width:0}
   .fill:focus{outline:2px solid var(--s1);outline-offset:-1px}
   .fill.num{text-align:right;font-variant-numeric:tabular-nums}
+  /* moeda: cabe "U$" e uma setinha; a seta nativa do iOS ocupava metade da caixa */
+  #tbl select.moeda{-webkit-appearance:none;appearance:none;width:52px;padding-right:16px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0h8L4 5z' fill='%23999'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 6px center}
   .fill:disabled{background:transparent;border-color:transparent;color:var(--muted)}
   .btn{border:1px solid var(--ring);background:var(--surface);border-radius:8px;
     padding:7px 12px;cursor:pointer;font-weight:500}
@@ -287,7 +291,8 @@
     .sum-field.slim .fill{font-size:16px}
     .modal textarea{font-size:16px}
     #tbl input.num{min-width:76px}
-    #tbl select.fill{min-width:86px}
+    #tbl select.fill:not(.moeda){min-width:86px}
+    #tbl select.moeda{width:60px}
     #tbl th:first-child,#tbl td:first-child{width:234px;min-width:234px}
     #tbl.editing th:first-child,#tbl.editing td:first-child{width:320px;min-width:320px}
     table{min-width:1080px}
@@ -1314,7 +1319,8 @@ const fmtPP=v=>(v>=0?"+":"−")+(Math.abs(v)*100).toLocaleString("pt-BR",{minimu
 const fmtQty=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:0,maximumFractionDigits:6});
 
 /* ---------- cálculo (as mesmas fórmulas da planilha) ---------- */
-const MOEDAS=[["BRL","R$"],["USD","US$"],["EUR","\u20ac"],["GBP","\u00a3"]];
+// rótulo curto, só nas caixas de escolha; os valores continuam "US$ 1.234,56" (SIMBOLO)
+const MOEDAS=[["BRL","R$"],["USD","U$"],["EUR","\u20ac"],["GBP","\u00a3"]];
 function rateOf(cur){
   if(cur==="USD")return +S.rate||0;
   if(cur==="EUR")return +S.rateEUR||0;
@@ -2070,7 +2076,7 @@ function renderTable(){
       // sempre editável: a cotação só é buscada quando o usuário pede
       cel.preco=numCell(limpaNum(a.price),v=>{a.price=v;S.pricesAt=Date.now();},"",98);
       const tdCur=el("td");
-      const sel=document.createElement("select");sel.className="fill";sel.style.width="74px";
+      const sel=document.createElement("select");sel.className="fill moeda";
       MOEDAS.forEach(m=>{const o=document.createElement("option");o.value=m[0];
         o.textContent=m[1];if(a.cur===m[0])o.selected=true;sel.appendChild(o);});
       sel.onchange=e=>{a.cur=e.target.value;touch();refresh();};

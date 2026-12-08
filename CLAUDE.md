@@ -87,6 +87,10 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
   teclado aberto no iOS, a área visível não coincide com a janela e elementos
   fixos ficam deslocados.
 - **Campos com 16 px em telas de toque.** Abaixo disso o Safari dá zoom ao focar.
+- **Caixa da moeda estreita, com "U$"** (`select.moeda`, 60 px no toque): a seta
+  nativa do iOS foi trocada por uma setinha desenhada, e o rótulo curto (`MOEDAS`)
+  só vale nas caixas de escolha; os valores seguem "US$" (`SIMBOLO`). Pedido do
+  usuário: a caixa era bem mais larga do que precisava.
 - **`limpaNum()` na exibição de números.** 0,07 × 100 dá 7.000000000000001.
 - **Durante o arraste, move-se o nó no DOM; não se redesenha a lista.** Recriar os
   elementos cancela o toque no meio do gesto.
