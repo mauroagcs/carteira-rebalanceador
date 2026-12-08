@@ -1,5 +1,18 @@
 # -*- coding: utf-8 -*-
-"""Lista de ativos para o autocomplete. t=ticker, n=nome, c=moeda."""
+"""Lista de ativos para o autocomplete. t=ticker, n=nome, c=moeda.
+
+Uso, a partir de qualquer pasta:
+    python3 tools/tickers.py            troca o bloco TICKERS dentro do index.html
+    python3 tools/tickers.py --arquivo  só gera tools/tickers.js, sem tocar no app
+
+Depois de trocar o bloco, rode python3 tools/verificar.py antes de publicar.
+"""
+import os, re, sys
+
+PASTA = os.path.dirname(os.path.abspath(__file__))
+RAIZ = os.path.dirname(PASTA)
+INDEX = os.path.join(RAIZ, "index.html")
+sys.path.insert(0, PASTA)          # para achar avenue.py ao lado deste arquivo
 
 BR_ACOES = [
 ("ABEV3","Ambev"),("ALOS3","Allos"),("ALPA4","Alpargatas"),("ALUP11","Alupar"),
@@ -182,7 +195,8 @@ GROUPS = [
 ]
 
 def build_js():
-    seen = set()
+    seen = {}
+    repetidos = []
     rows = []
     for grupo in GROUPS:
         items, cur, kind = grupo[0], grupo[1], grupo[2]
@@ -192,14 +206,45 @@ def build_js():
             ex = entry[2] if len(entry) > 2 else ""
             k = entry[3] if len(entry) > 3 else kind
             if t in seen:
+                repetidos.append((t, seen[t], cat))
                 continue
-            seen.add(t)
+            seen[t] = cat
             rows.append('["%s","%s","%s","%s","%s","%s"]' % (t, n.replace('"', ''), cur, k, ex, cat))
+    for t, primeiro, depois in repetidos:
+        print("AVISO: %s aparece mais de uma vez (em %s e em %s); ficou só a "
+              "primeira." % (t, primeiro, depois), file=sys.stderr)
     rows.sort()
     return ("const TICKERS=[\n" + ",\n".join(rows) +
             "\n].map(function(r){return {t:r[0],n:r[1],c:r[2],k:r[3],e:r[4],g:r[5]};});\n")
 
+
+# O bloco vai de "const TICKERS=[" até o ".map(...);" que fecha a lista.
+BLOCO = re.compile(
+    r"const TICKERS=\[\n.*?\n\]\.map\(function\(r\)\{return \{[^}]*\};\}\);\n",
+    re.S)
+
+
+def trocar_no_index(js):
+    html = open(INDEX, encoding="utf-8").read()
+    achados = BLOCO.findall(html)
+    if len(achados) != 1:
+        sys.exit("ERRO: esperava achar o bloco TICKERS exatamente uma vez no "
+                 "index.html e achei %d. Nada foi alterado." % len(achados))
+    if achados[0] == js:
+        print("index.html já está com esta lista. Nada a fazer.")
+        return
+    novo = BLOCO.sub(lambda m: js, html, count=1)
+    with open(INDEX, "w", encoding="utf-8", newline="") as f:
+        f.write(novo)
+    print("index.html atualizado. Rode python3 tools/verificar.py antes de publicar.")
+
+
 if __name__ == "__main__":
     js = build_js()
-    open("/home/claude/tickers.js", "w", encoding="utf-8").write(js)
-    print("entradas:", js.count("["), "bytes:", len(js))
+    print("entradas:", js.count('\n["'), "bytes:", len(js))
+    if "--arquivo" in sys.argv[1:]:
+        destino = os.path.join(PASTA, "tickers.js")
+        open(destino, "w", encoding="utf-8").write(js)
+        print("gerado:", destino)
+    else:
+        trocar_no_index(js)

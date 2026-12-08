@@ -48,5 +48,6 @@ do cache em `sw.js` (`carteira-v1` → `carteira-v2`).
 | `manifest.json` | Nome, cores e ícones ao instalar na tela de início |
 | `sw.js` | Service worker: faz abrir offline |
 | `icon-*.png`, `apple-touch-icon.png` | Ícones |
+| `tools/` | Scripts de manutenção: lista de ativos, ícones e a checagem antes de publicar (`python3 tools/verificar.py`) |
 
 Ferramenta de organização pessoal. Não é recomendação de investimento.

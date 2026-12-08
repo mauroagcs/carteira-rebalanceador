@@ -14,8 +14,9 @@ diferentes, e um arquivo único é o que torna isso possível.
 |---|---|
 | `index.html` | O app inteiro |
 | `manifest.json`, `sw.js`, `icon-*.png` | PWA: instalar na tela de início e abrir offline |
-| `tools/tickers.py`, `tools/avenue.py` | Geram a lista de ativos embutida no app |
-| `tools/build_pwa.py` | Monta a pasta publicável a partir do app |
+| `tools/tickers.py`, `tools/avenue.py` | Geram a lista de ativos e a gravam no app |
+| `tools/verificar.py`, `tools/teste_navegador.js` | Checagem obrigatória antes de publicar |
+| `tools/icones.py` | Regenera os ícones do PWA |
 
 ### Dois ambientes, um arquivo
 
@@ -110,8 +111,9 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
 `tools/avenue.py`). Cada entrada tem código, nome, moeda, categoria detalhada,
 código antigo e categoria grossa.
 
-Para regenerar: `python3 tools/tickers.py` gera `tickers.js`; substitua o bloco
-`const TICKERS=[...]` em `index.html`.
+Para regenerar: `python3 tools/tickers.py` troca o bloco `const TICKERS=[...]`
+dentro do `index.html` (com `--arquivo`, só gera `tools/tickers.js`). Avisa
+códigos repetidos e recusa mexer se não achar o bloco exatamente uma vez.
 
 Cuidados:
 - Tickers da B3 mudam. Já corrigimos doze (TRPL4→ISAE4, CCRO3→MOTV3,
@@ -133,9 +135,21 @@ que ficou sem retorno.
 
 ## Antes de publicar
 
-- Checar a sintaxe do script (`node --check` no JS extraído).
-- Conferir a conta com cálculo independente, não só olhando a tela.
-- Conferir que todo `id` usado no script existe no HTML.
+Rode `python3 tools/verificar.py`. Só publique com "Tudo certo" (código 0);
+"INCOMPLETO" (código 2) não é aprovação. Ele faz, nesta ordem:
+
+- Sintaxe do script (`node --check` no JS extraído).
+- Todo `id` usado no script existe no HTML.
+- No Chromium, com a rede bloqueada: abre sem erro de script; dados salvos no
+  formato atual são lidos sem alteração; formato antigo migra sem perder nada e
+  a migração é gravada; backup exportado e importado volta igual; a divisão do
+  aporte confere com um cálculo independente em 600 casos; o consolidado soma
+  certo e ignora quantidade zero.
+
+Ao mudar o formato dos dados, acrescente o formato anterior como caso em
+`tools/teste_navegador.js` antes de mexer em `applyRaw()`/`migrate()`.
+
+Além disso:
 - Ao corrigir um bug, procurar o mesmo padrão no resto do código. O erro do
   `preventDefault` no toque apareceu em três lugares diferentes.
 - Publicar é substituir `index.html` no repositório. O service worker busca a rede
