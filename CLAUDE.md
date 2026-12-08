@@ -100,8 +100,10 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
   coluna.
 - **No celular, o nome tem teto de largura** (`max-width` na caixa interna, porque
   a célula de tabela não fica menor que o texto): sem ele, um nome longo alargava a
-  coluna e empurrava o Alvo % para fora da tela. A largura é a de antes (~230 px
-  num iPhone de 390 pt); só não cresce mais. Ao editar, o nome abre largo.
+  coluna e empurrava o Alvo % para fora da tela. Num iPhone de 390 pt (o do
+  usuário é um 16e) o nome tem ~252 px e a caixa do alvo 58 px (classe `alvo`,
+  sem o mínimo de 76 px dos outros números), com o alvo encostado na borda.
+  Ao editar, o nome abre largo.
 - **`alert`, `confirm` e `prompt` não funcionam** dentro do artifact. Diálogos são
   construídos na página. Excluir linha ou carteira é imediato, com *Desfazer* na
   linha de status; o que não tem desfazer (apagar a cópia de dados ilegíveis) usa

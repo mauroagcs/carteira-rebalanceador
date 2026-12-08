@@ -250,9 +250,11 @@
      longo alargava a coluna e empurrava o alvo para fora. Ao editar, abre largo. */
   @media (pointer: coarse) and (max-width: 600px){
     #tbl th:first-child,#tbl td:first-child{
-      width:clamp(120px,calc(100vw - 160px),234px);min-width:clamp(120px,calc(100vw - 160px),234px)}
+      width:clamp(120px,calc(100vw - 138px),300px);min-width:clamp(120px,calc(100vw - 138px),300px)}
     /* a célula não fica menor que o texto dentro dela: limita-se a caixa interna */
-    #tbl:not(.editing) td:first-child > div{max-width:clamp(108px,calc(100vw - 172px),222px)}
+    #tbl:not(.editing) td:first-child > div{max-width:clamp(108px,calc(100vw - 150px),288px)}
+    /* alvo raramente passa de 4 caracteres ("12,5"): caixa estreita, sobra para o nome */
+    #tbl input.num.alvo{min-width:0}
   }
 
   /* autocomplete */
@@ -2027,6 +2029,7 @@ function renderTable(){
       sel.onchange=e=>{a.cur=e.target.value;touch();refresh();};
       tdCur.appendChild(sel);cel.moeda=tdCur;
     }
+    cel.alvo.querySelector("input").classList.add("alvo");   // caixa estreita no celular
     cols.forEach(k=>{
       if(k==="nome")return;                  // já veio do rowShell
       if(CALCULADAS[k]){cel[k]=el("td");preencher(cel[k],k,c,r);}
