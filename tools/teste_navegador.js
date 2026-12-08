@@ -321,6 +321,80 @@ async function testeToque(browser) {
   }
 }
 
+/* Cotações da B3 só no botão ↻ Preços, com a brapi simulada:
+   plano = "gratis" (lote recusado), "parcial" (lote responde só o primeiro) ou "token" (401). */
+async function testeCotacoes(browser, plano) {
+  const { ctx, pg, erros } = await abrir(browser, ESTADO_ATUAL);   // ao abrir, a rede está bloqueada
+  const pedidos = [];
+  const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization",
+                 "Content-Type": "application/json" };
+  const PRECOS = { ITSA4: 11.11, KLBN11: 22.22, WEGE3: 55.55 };
+  await pg.unroute(/^https?:/);
+  await pg.route(/^https?:/, r => {
+    const req = r.request(), url = req.url();
+    if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: CORS });
+    if (/awesomeapi/.test(url)) return r.fulfill({ status: 200, headers: CORS, body: JSON.stringify({
+      USDBRL: { bid: "5.50" }, EURBRL: { bid: "6.40" }, GBPBRL: { bid: "7.30" } }) });
+    if (/brapi\.dev/.test(url)) {
+      const tks = decodeURIComponent(url.split("/quote/")[1].split("?")[0]).split(",");
+      pedidos.push({ tks, url, auth: req.headers()["authorization"] || "" });
+      if (plano === "token") return r.fulfill({ status: 401, headers: CORS, body: '{"error":true}' });
+      if (tks.length > 1 && plano === "gratis")
+        return r.fulfill({ status: 400, headers: CORS, body: '{"error":true,"message":"plano"}' });
+      const usa = plano === "parcial" ? tks.slice(0, 1) : tks;
+      return r.fulfill({ status: 200, headers: CORS, body: JSON.stringify({
+        results: usa.map(t => ({ symbol: t, regularMarketPrice: PRECOS[t] })) }) });
+    }
+    return r.abort();
+  });
+  const prob = [];
+  try {
+    // reabrir com a rede simulada: só moedas, nenhuma consulta à brapi
+    const antes = await pg.evaluate(() => S.pricesAt);
+    await pg.reload(); await pg.waitForTimeout(1200);
+    const ab = await pg.evaluate(() => ({ rate: S.rate, pricesAt: S.pricesAt,
+      precos: S.portfolios[2].assets.map(a => a.price), botao: !$("#buscarprecos").hidden }));
+    if (pedidos.length) prob.push("abrir o app consultou a brapi");
+    if (ab.rate !== 5.5) prob.push("dólar não atualizou ao abrir: " + ab.rate);
+    if (ab.pricesAt !== antes) prob.push("abrir marcou os preços como atualizados");
+    if (!ab.botao) prob.push("botão ↻ Preços não aparece na aba de ativos");
+    await pg.click("#buscarprecos"); await pg.waitForTimeout(800);
+    const r = await pg.evaluate(() => ({
+      precos: S.portfolios[2].assets.map(a => a.price), status: $("#status").textContent,
+      travados: document.querySelectorAll("#tbody .auto").length,
+      editaveis: document.querySelectorAll("#tbody input.num").length }));
+    if (pedidos.some(p => /token-de-teste/.test(p.url))) prob.push("token apareceu na URL");
+    if (!pedidos.length || !pedidos.every(p => p.auth === "Bearer token-de-teste")) prob.push("token não foi no cabeçalho");
+    if (plano === "token") {
+      if (!/recusou a chave/.test(r.status)) prob.push("token recusado sem aviso: " + r.status);
+      if (r.precos.join() !== "10.87,20.31,51.2") prob.push("token recusado mexeu nos preços");
+    } else {
+      if (r.precos.join() !== "11.11,22.22,55.55") prob.push("preços não vieram: " + r.precos);
+      if (r.travados) prob.push("preço ficou travado");
+      if (r.editaveis < 9) prob.push("campos de preço não editáveis");
+      const lotes = pedidos.filter(p => p.tks.length > 1).length;
+      // segunda busca: já sabe que é um por vez, não tenta o lote de novo
+      await pg.click("#buscarprecos"); await pg.waitForTimeout(800);
+      const lotes2 = pedidos.filter(p => p.tks.length > 1).length;
+      if (lotes !== 1 || lotes2 !== 1) prob.push("lote tentado " + lotes2 + " vez(es); devia ser 1");
+      // desfazer volta os preços de antes da busca
+      await pg.evaluate(() => { S.portfolios[2].assets[0].price = 99; });
+      await pg.evaluate(() => doUndo());
+      const desfeito = await pg.evaluate(() => S.portfolios[2].assets.map(a => a.price).join());
+      if (desfeito !== "11.11,22.22,55.55") prob.push("desfazer a busca deu " + desfeito);
+    }
+    await pg.evaluate(() => { S.activeId = "cls"; renderAll(); });
+    if (!(await pg.evaluate(() => $("#buscarprecos").hidden))) prob.push("botão aparece na aba de classes");
+  } finally {
+    prob.push(...erros);
+    await ctx.close();
+  }
+  const nome = { gratis: "plano que recusa lote", parcial: "lote respondido em parte", token: "token recusado" }[plano];
+  if (prob.length) falhou("cotações da B3 (" + nome + ")", prob.join("\n        "));
+  else ok("cotações da B3 (" + nome + "): só no botão, token no cabeçalho, " +
+          (plano === "token" ? "aviso claro e preços intactos" : "um por vez quando preciso, editável e desfazível"));
+}
+
 /* ---------------------------------------------------------------- testes */
 
 (async () => {
@@ -597,20 +671,28 @@ async function testeToque(browser) {
         larguras.push(await pg.evaluate(nome => {
           const box = document.querySelector(".tablebox").getBoundingClientRect();
           const th = [...document.querySelectorAll("#headrow th")].find(t => t.textContent === "Alvo %");
-          return { nome, sobra: Math.round(box.right - th.getBoundingClientRect().right) };
+          selId = active().assets[0].id; paintSel();            // barra com a linha selecionada
+          const tb = document.querySelector(".toolbar"), bt = $("#buscarprecos");
+          return { nome, sobra: Math.round(box.right - th.getBoundingClientRect().right),
+                   barra: tb.scrollWidth <= tb.clientWidth && bt.offsetHeight <= 40 && !bt.hidden };
         }, d));
         await ctx.close();
       }
       const fora = larguras.filter(l => l.sobra < 0);
+      const barra = larguras.filter(l => !l.barra);
       if (!larguras.length) falhou("largura no iPhone", "nenhum aparelho de teste disponível");
       else if (fora.length) falhou("largura no iPhone", fora.map(l => l.nome + ": falta " + (-l.sobra) + " px").join("; "));
-      else ok("no iPhone (" + larguras.map(l => l.nome).join(", ") + "), o Alvo % cabe sem rolar, mesmo com nome longo");
+      else if (barra.length) falhou("barra da tabela no iPhone", "quebra ou transborda em " + barra.map(l => l.nome).join(", "));
+      else ok("no iPhone (" + larguras.map(l => l.nome).join(", ") + "), o Alvo % cabe sem rolar, mesmo com nome longo, e a barra com ↻ Preços não quebra");
     }
 
     // 15. Service worker: sem internet, não devolve cotação antiga como nova.
     await testeServiceWorker(browser);
 
-    // 16. Telas de leitura: "Comprar este mês", roscas, distância do alvo, campos
+    // 16. Cotações da B3: só no botão; plano gratuito, resposta parcial e token recusado.
+    for (const plano of ["gratis", "parcial", "token"]) await testeCotacoes(browser, plano);
+
+    // 17. Telas de leitura: "Comprar este mês", roscas, distância do alvo, campos
     //     formatados e o aviso flutuante com Desfazer.
     {
       const { ctx, pg, erros } = await abrir(browser, ESTADO_ATUAL);

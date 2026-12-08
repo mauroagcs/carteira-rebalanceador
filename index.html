@@ -84,7 +84,9 @@
 
   /* toolbar da tabela */
   .toolbar{gap:8px;margin-bottom:12px;flex-wrap:nowrap;min-height:36px}
-  .count{font-size:12.5px;color:var(--muted)}
+  .count{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    min-width:0;flex:0 0 auto}   /* quem encolhe é o nome da linha selecionada */
+  .toolbar .btn{white-space:nowrap;flex:0 0 auto}   /* "↻ Preços" numa linha só */
 
   /* tabs */
   .tabstrip{display:flex;align-items:center;gap:6px;margin-bottom:14px}
@@ -273,11 +275,6 @@
   .devbar{position:absolute;top:0;height:14px;border-radius:4px;min-width:2px}
   .status{font-size:11.5px;color:var(--muted)}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-  .auto{display:inline-flex;align-items:center;gap:5px;justify-content:flex-end;width:100%;
-    padding:6px 8px;border:1px dashed var(--ring);border-radius:7px;color:var(--ink2);
-    font-variant-numeric:tabular-nums;cursor:default}
-  .auto .pt{width:6px;height:6px;border-radius:999px;background:var(--good);flex:0 0 auto}
-  .auto.velha .pt{background:var(--warning)}
   .modal input.tk{width:100%;padding:9px 10px;border-radius:8px;background:var(--input-bg);
     border:1px solid var(--input-ring);color:var(--ink);font-family:ui-monospace,monospace;font-size:13px}
   .modal .linha{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:var(--ink2)}
@@ -387,6 +384,7 @@
         <button class="dots" id="rowmenu" title="Ações desta linha" aria-haspopup="menu">⋮</button>
       </div>
       <div class="spacer"></div>
+      <button class="btn sm" id="buscarprecos" title="Buscar agora dólar, euro, libra e os preços da B3" hidden>↻ Preços</button>
       <button class="btn sm" id="applyalloc" title="Lançar o aporte sugerido no campo de aporte de cada carteira" hidden>Lançar aporte</button>
       <button class="dots" id="tblmenu" title="Mais ações" aria-haspopup="menu">⋯</button>
     </div>
@@ -451,15 +449,16 @@
       depois é só abrir cada uma para ver a divisão ativo por ativo.</p>
 
       <h3>Cotações automáticas</h3>
-      <p>Na versão hospedada por você (GitHub Pages), o app busca sozinho ao abrir: dólar, euro e libra
-      não precisam de configuração nenhuma. Ações, FIIs e ETFs brasileiros precisam de um token gratuito
-      da brapi.dev, colado uma única vez em ⋯ &gt; <em>Cotações automáticas…</em> — ele fica guardado só
-      neste aparelho e nunca vai para o repositório. Os preços vêm com cerca de 15 minutos de atraso, o
-      que não faz diferença para acompanhamento de longo prazo.</p>
-      <p>Quando um ativo tem cotação automática, o campo de preço aparece travado, com um ponto verde ao
-      lado. Quando não tem — ativos do exterior, renda fixa, ou qualquer coisa que a API não devolva — o
-      campo continua editável normalmente. No app da Claude nada disso funciona: a sandbox bloqueia as
-      requisições, e todos os preços seguem manuais.</p>
+      <p>Na versão hospedada por você (GitHub Pages), dólar, euro e libra se atualizam sozinhos ao abrir,
+      sem configuração nenhuma. Os preços de ações, FIIs e ETFs brasileiros só são buscados quando você
+      toca em <em>↻ Preços</em>, acima da tabela: assim a cota mensal do plano gratuito da brapi.dev
+      dura bem mais. Para isso, crie uma conta grátis na brapi.dev e cole a <em>chave de API</em> uma única vez em
+      ⋯ &gt; <em>Cotações automáticas…</em> — ele fica guardado só neste aparelho e nunca vai para o
+      repositório. Os preços vêm com cerca de 15 minutos de atraso, o que não faz diferença para
+      acompanhamento de longo prazo.</p>
+      <p>O preço continua editável depois da busca, e a busca pode ser desfeita. Ativos do exterior, renda
+      fixa e o que a brapi não devolver seguem à mão. No app da Claude nada disso funciona: a sandbox
+      bloqueia as requisições, e todos os preços seguem manuais.</p>
 
       <h3>Nomes e preços</h3>
       <p>Ao editar o nome, comece a digitar o código e escolha na lista que aparece — ela traz ações,
@@ -1253,7 +1252,6 @@ function newAsset(n,t,q,p,c){
 function newLink(refId,target){
   return {id:uid(),refId:refId||"",target:target||0};
 }
-let AUTO_OK=false;          // só vira true depois de uma busca bem-sucedida
 const B3_CATS={"Ações BR":1,"FIIs":1,"ETFs BR":1};
 const BRAPI_LIVRES={PETR4:1,VALE3:1,MGLU3:1,ITUB4:1};
 const isClasses=p=>p.kind==="classes";
@@ -1707,26 +1705,26 @@ function openAutoDialog(){
   md.appendChild(el("h3",null,"Cotações automáticas"));
   const hint=el("p","hint");
   hint.innerHTML=
-    "<strong>Moedas</strong> (dólar, euro e libra) atualizam sozinhas, sem precisar de nada.<br>"+
-    "<strong>Ações, FIIs e ETFs brasileiros</strong> precisam de um token gratuito da "+
-    "<a href='https://brapi.dev' target='_blank' rel='noopener'>brapi.dev</a>: crie a conta, copie o token "+
-    "e cole abaixo. O plano gratuito traz os preços com cerca de 15 minutos de atraso.<br>"+
+    "<strong>Moedas</strong> (dólar, euro e libra) atualizam sozinhas ao abrir, sem precisar de nada.<br>"+
+    "<strong>Ações, FIIs e ETFs brasileiros</strong> precisam de uma chave de API gratuita da "+
+    "<a href='https://brapi.dev' target='_blank' rel='noopener'>brapi.dev</a>: crie a conta, copie a <em>Chave API</em> "+
+    "do painel e cole abaixo. Os preços são buscados só quando você toca em \u21bb Preços, "+
+    "para poupar a cota do plano gratuito; vêm com cerca de 15 minutos de atraso.<br>"+
     "<strong>Ativos do exterior</strong> não têm fonte automática: seguem editáveis à mão.";
   md.appendChild(hint);
   const inp=document.createElement("input");
-  inp.className="tk";inp.type="password";inp.placeholder="token da brapi (opcional)";
+  inp.className="tk";inp.type="password";inp.placeholder="chave de API da brapi (opcional)";
   inp.value=S.brapiToken||"";
   md.appendChild(inp);
   const nota=el("div","linha");
-  nota.textContent="O token fica guardado só neste aparelho, junto com suas carteiras. "+
-    "Ele nunca vai para o GitHub nem aparece no endereço das requisições.";
+  nota.textContent="A chave fica guardada só neste aparelho, junto com suas carteiras. "+
+    "Ela nunca vai para o GitHub nem aparece no endereço das requisições.";
   md.appendChild(nota);
   const acts=el("div","acts");
   const cancelar=el("button","btn","Fechar");cancelar.onclick=()=>ov.remove();
   const salvar=el("button","btn primary","Salvar e atualizar");
   salvar.onclick=()=>{
     S.brapiToken=inp.value.trim();
-    S.semCotacao={};
     touch();ov.remove();
     atualizarAutomatico(true);
   };
@@ -1857,7 +1855,6 @@ function openQuotesDialog(){
     S.portfolios.forEach(p=>{
       if(isClasses(p))return;
       p.assets.forEach(a=>{
-        if(podeAuto(a))return;              // esse vem da API, não se sobrescreve
         const tk=tickerOf(a.name);
         if(tk&&map[tk]!==undefined){a.price=map[tk];hit++;found[tk]=1;}
       });
@@ -1878,12 +1875,10 @@ function openQuotesDialog(){
 function tblMenuItems(){
   const c=compute();
   if(c.consolidado) return [
-    {label:"Buscar cotações agora", fn:()=>atualizarAutomatico(true)},
     {label:"Atualizar preços (colar lista)", fn:openQuotesDialog},
     {label:"Copiar como CSV", fn:copyCsv}
   ];
   return [
-    {label:"Buscar cotações agora", fn:()=>atualizarAutomatico(true)},
     {label:"Atualizar preços (colar lista)", fn:openQuotesDialog},
     {label:"Ajustar alvos para 100%", fn:normalizeTargets},
     {label:"Copiar como CSV", fn:copyCsv}
@@ -2072,18 +2067,8 @@ function renderTable(){
       });
       cel.alvo=numCell(limpaNum(a.target*100),v=>{a.target=v/100;},"%",58);
       cel.qtd=numCell(limpaNum(a.qty),v=>{a.qty=v;},"",74);
-      if(podeAuto(a)){
-        const td=el("td");
-        const cx=el("div","auto");
-        const dias=S.pricesAt?Math.floor((Date.now()-S.pricesAt)/86400000):99;
-        if(dias>1)cx.classList.add("velha");
-        cx.appendChild(el("span","pt"));
-        cx.appendChild(el("span",null,a.price>0?fmtCur(a.price,"BRL"):"—"));
-        cx.title="Cotação automática (brapi, atraso de 15 min). Não é editável.";
-        td.appendChild(cx);cel.preco=td;
-      }else{
-        cel.preco=numCell(limpaNum(a.price),v=>{a.price=v;S.pricesAt=Date.now();},"",98);
-      }
+      // sempre editável: a cotação só é buscada quando o usuário pede
+      cel.preco=numCell(limpaNum(a.price),v=>{a.price=v;S.pricesAt=Date.now();},"",98);
       const tdCur=el("td");
       const sel=document.createElement("select");sel.className="fill";sel.style.width="74px";
       MOEDAS.forEach(m=>{const o=document.createElement("option");o.value=m[0];
@@ -2357,6 +2342,7 @@ function renderCompras(c){
 function ajustarModo(c){
   const con=!!c.consolidado;
   $("#addrow").hidden=con;
+  $("#buscarprecos").hidden=!!c.classes||!hospedadoForaDoArtifact();   // no artifact não há rede
   $("#tblmenu").hidden=false;
   $("#fieldAporte").hidden=con;
   $("#card-target").hidden=con;
@@ -2369,6 +2355,14 @@ function ajustarModo(c){
   if(con){ selId=null; $("#rowsel").classList.remove("on"); }
 }
 
+function quandoPrecos(){
+  if(!S.pricesAt)return "";
+  const d=new Date(S.pricesAt), h=new Date();
+  const dia=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();
+  const dias=Math.round((dia(h)-dia(d))/86400000);
+  return " \u00b7 preços "+(dias<=0?"de hoje":dias===1?"de ontem":
+    "de "+String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0"));
+}
 function renderSummary(){
   const c=compute();
   const usadas=moedasUsadas();
@@ -2377,9 +2371,10 @@ function renderSummary(){
   preencherCampo($("#rateEUR"),S.rateEUR);   // antes regravava a cada tecla e engolia a vírgula
   preencherCampo($("#rateGBP"),S.rateGBP);
   $("#sumTotal").textContent=fmtD(c,c.total);
-  $("#sumSub").textContent = (c.disp!=="BRL"||c.rate>0)
+  // a data dos preços fica junto do total, que depende deles (na barra da tabela não cabia)
+  $("#sumSub").textContent = ((c.disp!=="BRL"||c.rate>0)
     ? fmtSec(c,c.total)
-    : "defina a cotação do dólar";
+    : "defina a cotação do dólar") + (c.classes?"":quandoPrecos());
   $("#sumAfter").textContent = c.contribution>0
     ? "fica "+fmtD(c,c.after)
     : "nada a distribuir";
@@ -2397,13 +2392,6 @@ function renderSummary(){
     const quantas=S.portfolios.filter(isDeAtivos).length;
     txt = c.rows.length+(c.rows.length===1?" ativo":" ativos")+
           " \u00b7 "+quantas+(quantas===1?" carteira":" carteiras");
-  }
-  if(!c.classes&&S.pricesAt){
-    const d=new Date(S.pricesAt);
-    const dias=Math.floor((Date.now()-S.pricesAt)/86400000);
-    const quando = dias===0?"hoje":(dias===1?"ontem":
-      ("em "+String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")));
-    txt += " · preços atualizados "+quando;
   }
   $("#rowcount").textContent=txt;
 }
@@ -2677,6 +2665,7 @@ $("#addrow").onclick=()=>{
     if(d)editName(row,d);
   }
 };
+$("#buscarprecos").onclick=()=>atualizarAutomatico(true);
 $("#applyalloc").onclick=()=>{
   const c=compute();
   if(!c.classes)return;
@@ -2817,12 +2806,6 @@ function ehDaB3(a){
   const e=CAT_POR_CODIGO[tk];
   return !!(e&&B3_CATS[e]);
 }
-function podeAuto(a){
-  if(!AUTO_OK||!ehDaB3(a))return false;
-  const tk=tickerOf(a.name);
-  if(S.semCotacao&&S.semCotacao[tk])return false;      // a API não devolveu este
-  return !!(S.brapiToken||BRAPI_LIVRES[tk]);
-}
 function ticketsB3(){
   const set={};
   S.portfolios.forEach(p=>{ if(!isDeAtivos(p))return;
@@ -2848,38 +2831,62 @@ async function buscarMoedas(){
   if(v(j.GBPBRL)>0){S.rateGBP=v(j.GBPBRL);n++;}
   return n;
 }
+/* O plano gratuito da brapi aceita 1 ativo por consulta; os pagos, 10 ou 20. Tenta o
+   lote e, se ele for recusado, passa a pedir um por vez (e lembra disso até fechar o
+   app, para não gastar uma consulta recusada a cada toque). */
+let brapiUmPorVez=false;
+async function consultaBrapi(lote){
+  const h={};
+  if(S.brapiToken)h["Authorization"]="Bearer "+S.brapiToken;   // nunca na URL
+  let r;
+  try{ r=await fetch("https://brapi.dev/api/quote/"+encodeURIComponent(lote.join(",")),{headers:h}); }
+  catch(e){ return {erro:"rede"}; }
+  if(r.status===401)return {erro:"token"};
+  let j=null; try{ j=await r.json(); }catch(e){}
+  if(!r.ok||!j||j.error)return {erro:"recusado"};
+  // nomes de campo variam entre versões da API: aceita os mais comuns
+  const preco=q=>{
+    for(const k of ["regularMarketPrice","price","close","regularMarketPreviousClose"]){
+      const v=parseFloat(q&&q[k]);
+      if(isFinite(v)&&v>0)return v;
+    }
+    return 0;
+  };
+  const achados={};
+  ((j.results||j.stocks)||[]).forEach(q=>{
+    const sym=(q&&(q.symbol||q.stock||q.ticker)||"").toUpperCase();
+    const pr=preco(q);
+    if(sym&&pr>0)achados[sym]=pr;
+  });
+  return {achados};
+}
 async function buscarB3(lista){
   const achados={}, faltando={};
-  for(let i=0;i<lista.length;i+=10){
-    const lote=lista.slice(i,i+10);
-    const h={};
-    if(S.brapiToken)h["Authorization"]="Bearer "+S.brapiToken;   // nunca na URL
-    let j=null;
-    try{
-      const r=await fetch("https://brapi.dev/api/quote/"+encodeURIComponent(lote.join(",")),{headers:h});
-      if(r.status===401||r.status===403)throw new Error("token");
-      if(!r.ok)throw new Error(String(r.status));
-      j=await r.json();
-    }catch(e){ lote.forEach(t=>faltando[t]=1); continue; }
-    if(j&&j.error){ lote.forEach(t=>faltando[t]=1); continue; }
-    const res=(j&&(j.results||j.stocks))||[];
-    const vistos={};
-    // nomes de campo variam entre versões da API: aceita os mais comuns
-    const preco=q=>{
-      for(const k of ["regularMarketPrice","price","close","regularMarketPreviousClose"]){
-        const v=parseFloat(q&&q[k]);
-        if(isFinite(v)&&v>0)return v;
-      }
-      return 0;
-    };
-    res.forEach(q=>{
-      const sym=(q&&(q.symbol||q.stock||q.ticker)||"").toUpperCase();
-      const pr=preco(q);
-      if(sym&&pr>0){achados[sym]=pr;vistos[sym]=1;}
-    });
-    lote.forEach(t=>{ if(!vistos[t])faltando[t]=1; });
+  let tokenRecusado=false, semRede=false;
+  const pedir=async lote=>{
+    const r=await consultaBrapi(lote);
+    if(r.erro==="token")tokenRecusado=true;
+    if(r.erro==="rede")semRede=true;
+    return r;
+  };
+  for(let i=0;i<lista.length;){
+    const tam=brapiUmPorVez?1:10, lote=lista.slice(i,i+tam);
+    i+=lote.length;
+    const r=await pedir(lote);
+    if(r.achados)Object.assign(achados,r.achados);
+    if(tokenRecusado||semRede)break;
+    // lote recusado, ou respondido só em parte: o plano não aceita lote, pede um por vez
+    const resto=lote.length>1&&(r.erro==="recusado"||r.achados)?lote.filter(t=>!achados[t]):[];
+    if(resto.length)brapiUmPorVez=true;
+    for(const t of resto){
+      const u=await pedir([t]);
+      if(u.achados)Object.assign(achados,u.achados);
+      if(tokenRecusado||semRede)break;
+    }
+    if(tokenRecusado||semRede)break;
   }
-  return {achados,faltando};
+  lista.forEach(t=>{ if(!achados[t])faltando[t]=1; });
+  return {achados,faltando,tokenRecusado,semRede};
 }
 function aplicarPrecos(mapa){
   let n=0;
@@ -2892,35 +2899,45 @@ function aplicarPrecos(mapa){
   return n;
 }
 let buscando=false;
+/* Ao abrir (manual=false): só dólar, euro e libra, que não têm cota. Preços da B3 só
+   quando o usuário toca em ↻ Preços: o plano gratuito da brapi tem cota mensal. */
 async function atualizarAutomatico(manual){
   if(buscando)return;
   buscando=true;
-  const st=$("#status");
-  if(manual)st.textContent="Buscando cotações…";
-  let moedas=0, precos=0, erro=null;
-  try{
-    moedas=await buscarMoedas();
-    AUTO_OK=true;
-  }catch(e){ erro="rede"; }
-  if(AUTO_OK){
-    const lista=ticketsB3().filter(t=>S.brapiToken||BRAPI_LIVRES[t]);
-    if(lista.length){
-      try{
-        const {achados,faltando}=await buscarB3(lista);
-        precos=aplicarPrecos(achados);
-        S.semCotacao=faltando;
-      }catch(e){ /* mantém o que já havia */ }
-    }
-    if(precos||moedas){S.pricesAt=Date.now();touch();}
+  const st=$("#status"), bt=$("#buscarprecos");
+  if(manual){st.textContent="Buscando cotações…";bt.disabled=true;bt.textContent="Buscando…";}
+  let moedas=0, precos=0, semRede=false, b3=null;
+  try{ moedas=await buscarMoedas(); }catch(e){ semRede=true; }
+  const lista=manual?ticketsB3().filter(t=>S.brapiToken||BRAPI_LIVRES[t]):[];
+  if(lista.length){
+    b3=await buscarB3(lista);
+    if(Object.keys(b3.achados).length)pushUndo();      // preço buscado também se desfaz
+    precos=aplicarPrecos(b3.achados);
+    if(precos)S.pricesAt=Date.now();
+    semRede=semRede&&b3.semRede;
   }
+  if(moedas||precos)touch();
   buscando=false;
+  bt.disabled=false;bt.textContent="\u21bb Preços";
   renderAll();
-  if(erro)st.textContent="Sem conexão com as fontes de cotação. Os preços seguem editáveis.";
-  else{
-    const faltam=Object.keys(S.semCotacao||{});
-    flash(moedas+" cotação(ões) de moeda e "+precos+" preço(s) atualizados"+
-      (faltam.length?" · sem retorno para: "+faltam.join(", "):"")+".", !manual);
+  if(!manual){
+    if(semRede)st.textContent="Sem conexão para atualizar o dólar. Os valores seguem editáveis.";
+    else flash(moedas+" cotação(ões) de moeda atualizadas.",true);
+    return;
   }
+  if(semRede&&!precos){flash("Sem conexão com as fontes de cotação. Os preços seguem como estavam.");return;}
+  const partes=[];
+  if(moedas)partes.push(moedas+(moedas===1?" moeda":" moedas"));
+  partes.push(precos+(precos===1?" preço":" preços"));
+  let msg=partes.join(" e ")+" atualizados.";
+  if(b3&&b3.tokenRecusado)msg="A brapi recusou a chave de API. Confira em \u22ef > Cotações automáticas\u2026 "+msg;
+  else if(!S.brapiToken&&ticketsB3().some(t=>!BRAPI_LIVRES[t]))
+    msg+=" Para os preços da B3, cole a chave de API gratuita em \u22ef > Cotações automáticas\u2026";
+  else if(b3){
+    const faltam=Object.keys(b3.faltando);
+    if(faltam.length)msg+=" Sem retorno para: "+faltam.join(", ")+".";
+  }
+  if(precos)flashUndo(msg); else flash(msg);
 }
 
 /* ---------- persistência ---------- */
@@ -3021,7 +3038,6 @@ function applyRaw(raw){
     S.setup=+o.setup||0;
     S.pricesAt=+o.pricesAt||0;
     S.brapiToken=typeof o.brapiToken==="string"?o.brapiToken:"";
-    S.semCotacao={};
     S.portfolios=portfolios;
     migrate();
     S.activeId=S.portfolios.some(p=>p.id===o.activeId)?o.activeId:S.portfolios[0].id;

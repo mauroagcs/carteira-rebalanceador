@@ -122,9 +122,8 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
 - **O service worker só cuida de arquivos do próprio app.** Pedidos às APIs de
   cotação passam direto: guardá-los fazia o app, sem internet, receber cotação
   velha como nova. O registro também vale em `localhost`, para os testes.
-- **Preço travado quando a cotação é automática.** Campo vira leitura com ponto
-  verde. Se a API falhar, volta a ser editável — nunca deixe o usuário num campo
-  vazio e inerte.
+- **Preço sempre editável, mesmo com cotação da brapi.** Antes travava com ponto
+  verde; com a busca só no botão, travar atrapalhava. A busca entra no *Desfazer*.
 - **Campos numéricos são regravados só sem foco** (`preencherCampo()`), e
   formatados no jeito brasileiro ao sair (`fmtCampo()`, "1.500,5"). Regravar a cada
   tecla engolia a vírgula do euro e da libra.
@@ -173,9 +172,17 @@ Cuidados:
 
 ## Cotações automáticas
 
-Só fora do artifact. Moedas: AwesomeAPI, sem chave. Ativos da B3: brapi.dev, com
-token do usuário, cerca de 15 minutos de atraso (irrelevante para buy and hold).
-Ativos do exterior não têm fonte automática e seguem manuais.
+Só fora do artifact. Moedas: AwesomeAPI, sem chave, buscadas sozinhas ao abrir.
+Ativos da B3: brapi.dev, com a chave de API do usuário (o app chama de "chave de
+API", como o painel da brapi; no código é `S.brapiToken`), cerca de 15 minutos de
+atraso. **Só quando o usuário toca em ↻ Preços** (`#buscarprecos`), nunca ao abrir:
+o plano gratuito tem cota mensal. Ativos do exterior seguem manuais.
+
+O plano gratuito aceita **1 ativo por consulta**; os pagos, lotes. `buscarB3()`
+tenta o lote e, se ele for recusado ou vier incompleto, pede o resto um por vez e
+lembra disso até fechar o app (`brapiUmPorVez`). Chave recusada (401) gera aviso
+próprio e não mexe em nenhum preço. A data dos preços (`quandoPrecos()`) fica no
+resumo do topo, junto do total: na barra da tabela não cabia no iPhone SE.
 
 Toda falha cai para o modo manual com o último preço conhecido, e diz no rodapé o
 que ficou sem retorno.
@@ -198,7 +205,9 @@ Rode `python3 tools/verificar.py`. Só publique com "Tudo certo" (código 0);
   o Alvo % cabe sem rolar em três tamanhos de iPhone, mesmo com nome longo; e, servido em
   localhost, o service worker não entrega cotação velha sem internet; a lista de
   compras fecha no aporte, roscas e distância do alvo no formato certo, campos
-  com milhar, euro aceita vírgula e o aviso flutuante desfaz.
+  com milhar, euro aceita vírgula e o aviso flutuante desfaz; cotações da B3 só no
+  botão, chave no cabeçalho, um por vez quando o plano recusa lote (brapi
+  simulada), e a barra com ↻ Preços não quebra linha no iPhone.
 
 Ao mudar o formato dos dados, acrescente o formato anterior como caso em
 `tools/teste_navegador.js` antes de mexer em `applyRaw()`/`migrate()`.
