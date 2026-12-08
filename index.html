@@ -392,11 +392,14 @@
       FIIs, ETFs, stocks, REITs e cripto, e já define a moeda certa do ativo. Códigos antigos também
       funcionam na busca: digitar TRPL4 encontra ISAE4, ELET3 encontra AXIA3, CCRO3 encontra MOTV3.
       Se o seu ativo não estiver na lista, é só digitar o nome livremente — o campo é texto livre.</p>
-      <p>Os preços são lançados por você: a página roda numa área isolada que não acessa a internet,
-      então não há como buscar cotação sozinha. Para atualizar tudo de uma vez, use
-      <em>Atualizar preços (colar lista)</em> no menu ⋯ da tabela e cole uma lista de código e preço —
-      vinda da sua corretora, de uma planilha ou do próprio chat. A data da última atualização fica
-      visível acima da tabela.</p>
+      <p>Os preços sem cotação automática — ativos do exterior, renda fixa, ou todos eles quando o app
+      roda dentro da Claude, que não acessa a internet — são lançados por você. Para atualizar vários de
+      uma vez, use <em>Atualizar preços (colar lista)</em> no menu ⋯ da tabela e cole uma lista de código
+      e preço — vinda da sua corretora, de uma planilha ou do próprio chat. A data da última atualização
+      fica visível acima da tabela.</p>
+      <p>Números seguem o jeito brasileiro: <code>1.500</code> é mil e quinhentos e <code>32,45</code> tem
+      vírgula nos centavos. Cotações coladas no formato americano, como <code>230.10</code> ou
+      <code>1,234.56</code>, também são entendidas.</p>
 
       <h3>Aba Consolidado</h3>
       <p>É a primeira aba e não se edita: ela soma sozinha os ativos de todas as carteiras de ativos, na
@@ -425,8 +428,9 @@
       S&amp;P 500 é CSPX em dólar em Londres e SXR8 em euro na Xetra. Se você comprou em outra bolsa,
       troque a moeda na própria linha.</p>
 
-      <p class="disc">Os preços e a cotação são lançados por você; o app não busca cotações.
-      Ferramenta de organização, não é recomendação de investimento.</p>
+      <p class="disc">Cotações automáticas, quando disponíveis, chegam com atraso e podem falhar; as
+      demais são lançadas por você. Confira os valores antes de operar. Ferramenta de organização, não é
+      recomendação de investimento.</p>
     </div>
   </details>
 
@@ -1212,10 +1216,18 @@ let S=seed();
 const active=()=>S.portfolios.find(p=>p.id===S.activeId)||S.portfolios[0];
 
 /* ---------- números ---------- */
+/* Números no jeito brasileiro: ponto separa milhar, vírgula separa decimal.
+   "1.500" = 1500 · "1.500,25" = 1500,25 · "32,45" = 32,45
+   Sem vírgula, o ponto só é decimal quando não forma grupos de milhar:
+   "230.10" e "0.5" continuam 230,1 e 0,5 (cotações coladas de sites em inglês).
+   Com ponto e vírgula juntos, o último é o decimal: "1,234.56" = 1234,56. */
 function parseNum(v){
   if(typeof v==="number")return v;
-  let s=String(v).trim();if(!s)return 0;
-  if(s.includes(",")){s=s.replace(/\./g,"").replace(",",".");}
+  let s=String(v).trim().replace(/\s/g,"");if(!s)return 0;
+  const virg=s.lastIndexOf(","), pto=s.lastIndexOf(".");
+  if(virg>=0&&pto>virg)s=s.replace(/,/g,"");                    // 1,234.56
+  else if(virg>=0)s=s.replace(/\./g,"").replace(",",".");      // 1.234,56
+  else if(/^[+-]?[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,""); // 1.500 (0.500 fica 0,5)
   const n=parseFloat(s);return isFinite(n)?n:0;
 }
 const SIMBOLO={BRL:"R$",USD:"US$",EUR:"\u20ac",GBP:"\u00a3"};
@@ -1675,9 +1687,36 @@ function tabMenuItems(){
   }
   return items;
 }
+/* Código do ativo no começo do nome ("ITSA4 — Itaúsa" → ITSA4). Só vale como
+   código quando parece um: senão "Tesouro IPCA+ 2035" e "Tesouro Selic 2029"
+   virariam os dois TESOURO e se fundiriam no consolidado. Aceita: o nome ser só
+   o código; "CÓDIGO — nome"; um código da lista; ou o padrão da B3 (ABCD3/ABCD11).
+   Palavras genéricas da renda fixa (Tesouro, CDB, LCI...) nunca são código,
+   a não ser que o nome seja só elas. */
+const PRIMEIRA_PALAVRA=/^[A-Z0-9.\-]+/;
+let CODIGOS_DA_LISTA=null, GENERICOS_RF=null;
+function prepararCodigos(){
+  CODIGOS_DA_LISTA={};GENERICOS_RF={};
+  for(let i=0;i<TICKERS.length;i++){
+    const it=TICKERS[i], T=it.t.toUpperCase();
+    if(it.g==="Renda fixa"){
+      const m=T.match(PRIMEIRA_PALAVRA); if(m)GENERICOS_RF[m[0]]=1;
+    }else if(!/\s/.test(T))CODIGOS_DA_LISTA[T]=1;
+  }
+}
 function tickerOf(name){
-  const m=(name||"").trim().toUpperCase().match(/^[A-Z0-9.\-]+/);
-  return m?m[0]:null;
+  const s=(name||"").trim().toUpperCase();
+  const m=s.match(PRIMEIRA_PALAVRA);
+  if(!m)return null;
+  const tk=m[0], resto=s.slice(tk.length);
+  if(!resto.trim())return tk;                       // o nome é só o código
+  if(!CODIGOS_DA_LISTA)prepararCodigos();
+  if(GENERICOS_RF[tk])return null;                  // "Tesouro Selic 2029", "CDB Banco X"
+  if(!/^\s/.test(resto))return null;                // "ITSA4x...": não terminou no espaço
+  if(/^\s+[—–\-]\s/.test(resto))return tk;  // "CÓDIGO — nome"
+  if(CODIGOS_DA_LISTA[tk])return tk;
+  if(/^[A-Z]{4}\d{1,2}$/.test(tk))return tk;        // padrão da B3
+  return null;
 }
 function parseQuotes(txt){
   const out={};
@@ -2042,7 +2081,7 @@ function acShow(inp,apply){
     const d=el("div","acitem");
     d.appendChild(el("span","tk",it.t));
     d.appendChild(el("span","nmx",it.n+(it.e?" · ex-"+it.e:"")));
-    d.appendChild(el("span","cur",it.k+" · "+(it.c==="USD"?"US$":"R$")));
+    d.appendChild(el("span","cur",it.k+" · "+(SIMBOLO[it.c]||it.c)));
     let dn=null;
     d.addEventListener("pointerdown",e=>{
       e.preventDefault();            // mantém o foco no campo
@@ -2250,6 +2289,29 @@ function renderAlerts(){
       faltando.slice(0,-1).join(", ")+" e "+faltando[faltando.length-1];
     w.appendChild(el("div",null,"Cotação de "+lista+" não definida: os ativos nessa moeda "+
       "ficam com valor zero até você preencher o campo acima."));
+    a.appendChild(w);
+  }
+  const ileg=copiasIlegiveis();
+  if(ileg.length||protegerLocal){
+    const w=el("div","warn bad");
+    w.appendChild(el("div",null, protegerLocal
+      ? "Os dados salvos neste aparelho não puderam ser lidos, e não houve espaço para guardar uma cópia. "+
+        "Para não apagá-los, nada está sendo gravado aqui. Importe um backup ou peça ajuda."
+      : "Os dados salvos neste aparelho não puderam ser lidos. Nada foi apagado: uma cópia intacta "+
+        "foi guardada. Importe um backup pelo menu ⋯, ou abra a cópia para recuperá-la."));
+    if(ileg.length){
+      const ver=el("button","btn sm","Ver cópia");
+      ver.onclick=()=>abrirCopiaIlegivel(ileg[ileg.length-1]);
+      w.appendChild(ver);
+      const apagar=el("button","btn sm","Apagar cópia");
+      let armado=false;
+      apagar.onclick=()=>{                       // confirmação em dois toques
+        if(!armado){armado=true;apagar.textContent="Toque de novo para apagar";return;}
+        try{ileg.forEach(k=>localStorage.removeItem(k));}catch(e){}
+        renderAlerts();
+      };
+      w.appendChild(apagar);
+    }
     a.appendChild(w);
   }
 }
@@ -2712,27 +2774,72 @@ function touch(){
   saveTimer=setTimeout(save,700);
 }
 function snapshot(){return JSON.stringify({rate:S.rate,rateEUR:S.rateEUR||0,rateGBP:S.rateGBP||0,setup:S.setup||3,pricesAt:S.pricesAt||0,brapiToken:S.brapiToken||"",activeId:S.activeId,portfolios:S.portfolios});}
+/* Dados salvos que não puderam ser lidos: antes que qualquer gravação os cubra,
+   uma cópia intacta vai para outra chave. Se nem a cópia couber, o app para de
+   gravar neste aparelho, para não apagar o original. */
+const CHAVE_ILEGIVEL="carteira_state_ilegivel";
+let protegerLocal=false;
+function guardarIlegivel(raw){
+  try{
+    const ja=localStorage.getItem(CHAVE_ILEGIVEL);
+    if(ja===raw)return;
+    localStorage.setItem(ja===null?CHAVE_ILEGIVEL:CHAVE_ILEGIVEL+"_"+Date.now(),raw);
+  }catch(e){ protegerLocal=true; }
+}
+function copiasIlegiveis(){
+  const ks=[];
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(k&&k.indexOf(CHAVE_ILEGIVEL)===0)ks.push(k);
+    }
+  }catch(e){}
+  return ks.sort();
+}
+function abrirCopiaIlegivel(k){
+  let txt="";try{txt=localStorage.getItem(k)||"";}catch(e){}
+  const ov=el("div","overlay"), md=el("div","modal");
+  md.appendChild(el("h3",null,"Dados que não puderam ser lidos"));
+  md.appendChild(el("p","hint","Este é o conteúdo exato que estava salvo. Copie e guarde: "+
+    "com ele dá para recuperar as carteiras à mão ou pedir ajuda para consertar o texto."));
+  const ta=document.createElement("textarea");
+  ta.value=txt;ta.readOnly=true;ta.style.minHeight="220px";
+  md.appendChild(ta);
+  const acts=el("div","acts");
+  const fechar=el("button","btn","Fechar");fechar.onclick=()=>ov.remove();
+  acts.appendChild(fechar);
+  if(hospedadoForaDoArtifact()){
+    const dl=el("button","btn","Baixar");
+    dl.onclick=()=>{ if(!baixarArquivo(k+".txt",txt))flash("O navegador bloqueou o download. Use Copiar."); };
+    acts.appendChild(dl);
+  }
+  const cp=el("button","btn primary","Copiar");
+  cp.onclick=async()=>{
+    try{ await navigator.clipboard.writeText(txt); flash("Copiado."); }
+    catch(e){ ta.select(); flash("Selecione o texto e copie manualmente."); }
+  };
+  acts.appendChild(cp);
+  md.appendChild(acts);ov.appendChild(md);
+  ov.addEventListener("pointerdown",e=>{if(e.target===ov)ov.remove();});
+  document.body.appendChild(ov);
+}
 async function save(){
   const payload=snapshot();
-  try{localStorage.setItem("carteira_state",payload);}catch(e){}
+  if(!protegerLocal){ try{localStorage.setItem("carteira_state",payload);}catch(e){} }
   if(DB&&UID){
     try{ await DB.collection("data/users/"+UID).doc("state").set({json:payload,at:Date.now()}); }
     catch(e){ /* mantém o cache local */ }
   }
 }
+/* Lê tudo primeiro e só então troca o estado: se o texto estiver malformado,
+   nada do que já existe é tocado (antes, o dólar e o token mudavam mesmo com
+   a importação recusada). */
 function applyRaw(raw){
   if(!raw)return false;
   try{
     const o=typeof raw==="string"?JSON.parse(raw):raw;
     if(!o||!Array.isArray(o.portfolios)||!o.portfolios.length)return false;
-    S.rate=typeof o.rate==="number"?o.rate:5.4;
-    S.rateEUR=+o.rateEUR||0;
-    S.rateGBP=+o.rateGBP||0;
-    S.setup=+o.setup||0;
-    S.pricesAt=+o.pricesAt||0;
-    S.brapiToken=typeof o.brapiToken==="string"?o.brapiToken:"";
-    S.semCotacao={};
-    S.portfolios=o.portfolios.map(p=>{
+    const portfolios=o.portfolios.map(p=>{
       const kind = p.kind==="classes" ? "classes"
                  : (p.kind==="consolidado" ? "consolidado" : "assets");
       const rows=Array.isArray(p.assets)?p.assets:[];
@@ -2747,6 +2854,14 @@ function applyRaw(raw){
               price:+a.price||0,cur:["USD","EUR","GBP"].indexOf(a.cur)>=0?a.cur:"BRL"}))
       };
     });
+    S.rate=typeof o.rate==="number"?o.rate:5.4;
+    S.rateEUR=+o.rateEUR||0;
+    S.rateGBP=+o.rateGBP||0;
+    S.setup=+o.setup||0;
+    S.pricesAt=+o.pricesAt||0;
+    S.brapiToken=typeof o.brapiToken==="string"?o.brapiToken:"";
+    S.semCotacao={};
+    S.portfolios=portfolios;
     migrate();
     S.activeId=S.portfolios.some(p=>p.id===o.activeId)?o.activeId:S.portfolios[0].id;
     return true;
@@ -2777,6 +2892,7 @@ function migrate(){
   let local=null;
   try{local=localStorage.getItem("carteira_state");}catch(e){}
   if(local&&applyRaw(local))dbState="local";
+  else if(local)guardarIlegivel(local);
   renderAll();
   $("#status").textContent=statusLine();
 
@@ -2809,8 +2925,9 @@ function migrate(){
   })();
 })();
 
-/* registra o service worker: só funciona quando o app é servido por você (https) */
-if("serviceWorker" in navigator && location.protocol==="https:"){
+/* registra o service worker: só quando o app é servido por https (ou localhost, nos testes) */
+if("serviceWorker" in navigator &&
+   (location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){
   window.addEventListener("load",()=>{
     navigator.serviceWorker.register("sw.js").catch(()=>{});
   });

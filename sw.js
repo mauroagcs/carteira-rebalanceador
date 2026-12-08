@@ -1,5 +1,5 @@
 /* Cache simples: a página abre offline e atualiza quando há rede. */
-const CACHE = "carteira-v1";
+const CACHE = "carteira-v2";   /* v2: descarta cotações que a v1 guardou */
 const ARQUIVOS = ["./", "./index.html", "./manifest.json",
                   "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
@@ -15,8 +15,12 @@ self.addEventListener("activate", e => {
 
 /* Rede primeiro, cache como reserva: você sempre pega a versão mais nova
    quando há sinal, e o app continua abrindo quando não há. */
+/* Só os arquivos do próprio app passam por aqui. Pedidos a outros endereços
+   (cotações da AwesomeAPI e da brapi) vão direto para a rede: guardá-los fazia o
+   app, sem internet, receber a cotação antiga como se fosse nova. */
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request)
       .then(resp => {

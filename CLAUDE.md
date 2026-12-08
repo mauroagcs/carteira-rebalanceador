@@ -73,8 +73,11 @@ errada.
 Cada uma nasceu de um problema real. Não "conserte" sem entender.
 
 - **Seleção no `pointerup`, não no `click`.** `preventDefault()` no `pointerdown`
-  cancela o `click` no toque. Vale para a lista de autocomplete, os botões ✓/✕ e
-  os itens de menu. Há guarda de 10 px para distinguir toque de rolagem.
+  cancela o `click` no toque. Vale para a lista de autocomplete e os botões ✓/✕,
+  que precisam do `preventDefault` para não tirar o foco do campo. Há guarda de
+  10 px para distinguir toque de rolagem. Os itens de menu usam `click` e
+  funcionam porque nada chama `preventDefault` no `pointerdown` deles — se um dia
+  chamar, passe-os para `pointerup` também.
 - **Nada muda de tamanho entre tocar e soltar.** A barra de seleção de linha usa
   `visibility`, não `display`, e a barra de ferramentas não quebra linha. Quando
   algo aparecia ali, o conteúdo descia e o dedo abria a linha errada.
@@ -88,7 +91,23 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
 - **Durante o arraste, move-se o nó no DOM; não se redesenha a lista.** Recriar os
   elementos cancela o toque no meio do gesto.
 - **`alert`, `confirm` e `prompt` não funcionam** dentro do artifact. Diálogos são
-  construídos na página; exclusões usam confirmação em dois toques.
+  construídos na página. Excluir linha ou carteira é imediato, com *Desfazer* na
+  linha de status; o que não tem desfazer (apagar a cópia de dados ilegíveis) usa
+  confirmação em dois toques.
+- **O código do ativo só é código quando parece um** (`tickerOf()`). Nome que é
+  só o código, "CÓDIGO — nome", código da lista ou padrão da B3. Palavras
+  genéricas de renda fixa (Tesouro, CDB, LCI...) nunca, senão "Tesouro IPCA+ 2035"
+  e "Tesouro Selic 2029" se fundem no consolidado e na lista de preços colada.
+- **Números no jeito brasileiro** (`parseNum()`): "1.500" é 1500. Sem vírgula, o
+  ponto só é decimal se não formar grupos de milhar ("230.10", "0.500"); com ponto
+  e vírgula, o último separador é o decimal ("1,234.56").
+- **`applyRaw()` só troca o estado depois de ler tudo.** Importação malformada é
+  recusada sem mudar nada.
+- **Dados ilegíveis no aparelho viram cópia** em `carteira_state_ilegivel` antes de
+  qualquer gravação; se a cópia não couber, o app para de gravar no `localStorage`.
+- **O service worker só cuida de arquivos do próprio app.** Pedidos às APIs de
+  cotação passam direto: guardá-los fazia o app, sem internet, receber cotação
+  velha como nova. O registro também vale em `localhost`, para os testes.
 - **Preço travado quando a cotação é automática.** Campo vira leitura com ponto
   verde. Se a API falhar, volta a ser editável — nunca deixe o usuário num campo
   vazio e inerte.
@@ -144,7 +163,9 @@ Rode `python3 tools/verificar.py`. Só publique com "Tudo certo" (código 0);
   formato atual são lidos sem alteração; formato antigo migra sem perder nada e
   a migração é gravada; backup exportado e importado volta igual; a divisão do
   aporte confere com um cálculo independente em 600 casos; o consolidado soma
-  certo e ignora quantidade zero.
+  certo e ignora quantidade zero; renda fixa não se funde; números no jeito
+  brasileiro; importação malformada não altera nada; dados ilegíveis viram cópia;
+  e, servido em localhost, o service worker não entrega cotação velha sem internet.
 
 Ao mudar o formato dos dados, acrescente o formato anterior como caso em
 `tools/teste_navegador.js` antes de mexer em `applyRaw()`/`migrate()`.

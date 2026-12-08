@@ -162,6 +162,67 @@ function estadoAleatorio(rnd, i) {
   };
 }
 
+/* ---------------------------------------------------------------- service worker */
+
+// Serve o app por http://localhost (onde o service worker é permitido) e simula
+// a AwesomeAPI. Abre com internet, guarda o dólar à mão, desliga a internet e
+// reabre: o dólar digitado tem de continuar lá e o app tem de dizer que ficou sem rede.
+async function testeServiceWorker(browser) {
+  const http = require("http"), fs = require("fs");
+  const raiz = path.join(__dirname, "..");
+  const tipos = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png" };
+  const servidor = http.createServer((req, res) => {
+    let p = decodeURIComponent(req.url.split("?")[0]);
+    const f = (p === "/" || p === "/index.html") ? arquivo : path.join(raiz, path.normalize(p).replace(/^([/\\])+/, ""));
+    if (!f.startsWith(raiz) && f !== arquivo) { res.writeHead(403); return res.end(); }
+    fs.readFile(f, (e, d) => {
+      if (e) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { "content-type": tipos[path.extname(f)] || "application/octet-stream" });
+      res.end(d);
+    });
+  });
+  await new Promise(r => servidor.listen(0, "127.0.0.1", r));
+  const url = "http://127.0.0.1:" + servidor.address().port + "/index.html";
+  const ctx = await browser.newContext({ serviceWorkers: "allow" });
+  try {
+    await ctx.route(/awesomeapi/, r => r.fulfill({ status: 200, contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ USDBRL: { bid: "5.55" }, EURBRL: { bid: "6.10" }, GBPBRL: { bid: "7.20" } }) }));
+    await ctx.route(/brapi/, r => r.abort());
+    const pg = await ctx.newPage();
+    await pg.goto(url); await pg.waitForTimeout(1500);
+    await pg.reload(); await pg.waitForTimeout(1500);
+    const controlado = await pg.evaluate(() => !!navigator.serviceWorker.controller);
+    const online = await pg.evaluate(() => S.rate);
+    if (!controlado) { falhou("service worker sem internet", "o service worker não assumiu a página em localhost"); return; }
+    await pg.evaluate(() => { S.rate = 1.23; S.pricesAt = Date.now() - 5 * 86400000; save(); });
+    await pg.waitForTimeout(300);
+    // sem internet: a API simulada também deixa de responder
+    await ctx.unroute(/awesomeapi/);
+    await ctx.route(/awesomeapi/, r => r.abort("internetdisconnected"));
+    await ctx.setOffline(true);
+    await pg.reload(); await pg.waitForTimeout(2500);
+    const r = await pg.evaluate(async () => {
+      const ks = []; for (const n of await caches.keys()) for (const q of await (await caches.open(n)).keys()) ks.push(q.url);
+      return { rate: S.rate, recente: Date.now() - S.pricesAt < 60000, status: document.querySelector("#status").textContent,
+               abriu: !!document.querySelector("#tbody"), estranhos: ks.filter(u => !u.startsWith(location.origin)) };
+    });
+    const prob = [];
+    if (!controlado) prob.push("service worker não assumiu a página");
+    if (online !== 5.55) prob.push("com internet, o dólar não veio da API (" + online + ")");
+    if (!r.abriu) prob.push("sem internet, o app não abriu pelo cache");
+    if (r.rate !== 1.23) prob.push("sem internet, o dólar digitado virou " + r.rate);
+    if (r.recente) prob.push("sem internet, a data dos preços foi para agora");
+    if (!/Sem conexão/.test(r.status)) prob.push("rodapé não avisou a falta de conexão: " + r.status);
+    if (r.estranhos.length) prob.push("cache guardou endereços de fora: " + r.estranhos.join(", "));
+    if (prob.length) falhou("service worker sem internet", prob.join("\n        "));
+    else ok("sem internet: abre pelo cache, mantém o dólar digitado e avisa que ficou sem conexão");
+  } finally {
+    await ctx.close();
+    servidor.close();
+  }
+}
+
 /* ---------------------------------------------------------------- testes */
 
 (async () => {
@@ -273,6 +334,113 @@ function estadoAleatorio(rnd, i) {
       else ok("consolidado soma as carteiras e ignora quantidade zero");
       await ctx.close();
     }
+
+    // 7. Código do ativo: renda fixa com nomes diferentes não se funde.
+    {
+      const { ctx, pg } = await abrir(browser);
+      const casos = {
+        "ITSA4 — Itaúsa": "ITSA4", "ITSA4": "ITSA4", "itsa4 itaúsa": "ITSA4",
+        "AAPL — Apple": "AAPL", "BRK.B — Berkshire": "BRK.B", "VWCE — Vanguard": "VWCE",
+        "XPTO3 Empresa nova": "XPTO3", "BTC": "BTC", "CDB": "CDB",
+        "Tesouro IPCA+ 2035": null, "Tesouro Selic": null, "CDB Banco Inter": null,
+        "CDB — Banco Inter": null, "LCI Itaú 2027": null, "Minha casa": null
+      };
+      const r = await pg.evaluate(cs => {
+        const errados = Object.keys(cs).filter(n => tickerOf(n) !== cs[n]).map(n => n + " → " + tickerOf(n));
+        applyRaw({ rate: 5, setup: 3, activeId: "c", portfolios: [
+          { id: "c", kind: "consolidado", name: "Consolidado", assets: [] },
+          { id: "rf", kind: "assets", name: "RF", assets: [
+            { id: "1", name: "Tesouro IPCA+ 2035", target: .25, qty: 10, price: 2000 },
+            { id: "2", name: "Tesouro Selic 2029", target: .25, qty: 5, price: 15000 },
+            { id: "3", name: "CDB Banco Inter", target: .25, qty: 1, price: 5000 },
+            { id: "4", name: "CDB Nubank", target: .25, qty: 1, price: 3000 } ] },
+          { id: "ac", kind: "assets", name: "Ações", assets: [
+            { id: "5", name: "ITSA4 — Itaúsa", target: .5, qty: 100, price: 10 },
+            { id: "6", name: "Tesouro IPCA+ 2035", target: .5, qty: 1, price: 2000 } ] },
+          { id: "ou", kind: "assets", name: "Outra", assets: [
+            { id: "7", name: "ITSA4", target: 1, qty: 50, price: 10 } ] } ] });
+        S.activeId = "c";
+        const linhas = compute().rows.map(x => x.a.name + ":" + x.qty);
+        return { errados, linhas };
+      }, casos);
+      const esperadas = ["Tesouro IPCA+ 2035:11", "Tesouro Selic 2029:5", "CDB Banco Inter:1", "CDB Nubank:1", "ITSA4 — Itaúsa:150"];
+      if (r.errados.length) falhou("código do ativo", r.errados.join("; "));
+      else if (!igual(r.linhas, esperadas)) falhou("consolidado com renda fixa", r.linhas.join(", ") + " / esperado " + esperadas.join(", "));
+      else ok("renda fixa com nomes diferentes fica separada; mesmo código em carteiras diferentes se junta");
+      await ctx.close();
+    }
+
+    // 8. Números no jeito brasileiro.
+    {
+      const { ctx, pg } = await abrir(browser);
+      const casos = { "1.500": 1500, "1.500,25": 1500.25, "32,45": 32.45, "230.10": 230.1, "0.5": 0.5,
+        "0.500": 0.5, "1,234.56": 1234.56, "1.234.567": 1234567, "10.000": 10000, "1.5": 1.5,
+        " 2.000 ": 2000, "12": 12, "": 0, "abc": 0, "5,4": 5.4 };
+      const errados = await pg.evaluate(cs => Object.keys(cs).filter(k => parseNum(k) !== cs[k])
+        .map(k => '"' + k + '" → ' + parseNum(k) + " (esperado " + cs[k] + ")"), casos);
+      const lista = await pg.evaluate(() => JSON.stringify(parseQuotes("ITUB4 1.032,45\nAAPL 230.10\nBOVA11;1.500")));
+      if (errados.length) falhou("leitura de números", errados.join("; "));
+      else if (lista !== JSON.stringify({ ITUB4: 1032.45, AAPL: 230.1, BOVA11: 1500 })) falhou("lista de preços colada", lista);
+      else ok("números: 1.500 é mil e quinhentos, 32,45 tem centavos, 230.10 colado continua 230,1");
+      await ctx.close();
+    }
+
+    // 9. Importação malformada não mexe em nada.
+    {
+      const { ctx, pg } = await abrir(browser, ESTADO_ATUAL);
+      const r = await pg.evaluate(() => {
+        const antes = snapshot();
+        const aceitos = [
+          applyRaw({ rate: 9.99, brapiToken: "", portfolios: [{ name: "ok" }, null] }),
+          applyRaw("{ texto cortado"),
+          applyRaw({ rate: 1, portfolios: [] })
+        ];
+        return { aceitos, igual: snapshot() === antes };
+      });
+      if (r.aceitos.some(Boolean)) falhou("importação malformada", "foi aceita: " + r.aceitos);
+      else if (!r.igual) falhou("importação malformada", "foi recusada mas alterou o estado (dólar, token ou carteiras)");
+      else ok("importação malformada é recusada sem alterar dólar, token ou carteiras");
+      await ctx.close();
+    }
+
+    // 10. Dados ilegíveis no aparelho: cópia guardada antes de qualquer gravação.
+    {
+      const ILEGIVEL = '{"portfolios":[{"name":"Minha carteira","assets":[{"name":"ITSA4","qty":100'; // cortado
+      const { ctx, pg, erros } = await abrir(browser);
+      await pg.evaluate(s => { localStorage.clear(); localStorage.setItem("carteira_state", s); }, ILEGIVEL);
+      await pg.reload(); await pg.waitForTimeout(500);
+      await pg.evaluate(() => { S.rate = 4.44; save(); });            // força uma gravação por cima
+      await pg.reload(); await pg.waitForTimeout(500);
+      const r = await pg.evaluate(() => ({
+        copia: localStorage.getItem("carteira_state_ilegivel"),
+        chaves: Object.keys(localStorage).filter(k => k.indexOf("carteira_state_ilegivel") === 0).length,
+        aviso: document.querySelector("#alerts").textContent
+      }));
+      const prob = [];
+      if (r.copia !== ILEGIVEL) prob.push("cópia não confere com o original");
+      if (r.chaves !== 1) prob.push(r.chaves + " cópias (esperado 1, sem duplicar a cada abertura)");
+      if (!/não puderam ser lidos/.test(r.aviso)) prob.push("aviso não apareceu");
+      prob.push(...erros);
+      if (prob.length) falhou("dados ilegíveis", prob.join("; "));
+      else ok("dados ilegíveis: cópia intacta guardada antes de gravar por cima, e aviso na tela");
+      await ctx.close();
+    }
+
+    // 11. Lista de sugestões mostra a moeda certa.
+    {
+      const { ctx, pg } = await abrir(browser);
+      const txt = await pg.evaluate(() => {
+        const inp = document.createElement("input"); document.body.appendChild(inp);
+        inp.value = "VWCE"; acShow(inp, () => {});
+        const t = document.querySelector(".aclist").textContent; acClose(); inp.remove(); return t;
+      });
+      if (!/€/.test(txt) || /R\$/.test(txt)) falhou("moeda na lista de sugestões", txt);
+      else ok("lista de sugestões mostra € para os ETFs da Xetra");
+      await ctx.close();
+    }
+
+    // 12. Service worker: sem internet, não devolve cotação antiga como nova.
+    await testeServiceWorker(browser);
   } catch (e) {
     falhou("execução dos testes", e && e.stack || String(e));
   } finally {
