@@ -2518,7 +2518,7 @@ function sliceData(c,valueFn){
   const soma=named.reduce((s,r)=>s+valueFn(r),0)||1;
   const keep=[],rest=[];
   named.forEach(r=>{ (valueFn(r)/soma>=LIMIAR_OUTROS?keep:rest).push(r); });
-  keep.sort((x,y)=>valueFn(y)-valueFn(x));
+  // na ordem que o usuário escolheu na tabela, não por tamanho; os "Outros" vão no fim
   const out=keep.map(r=>({n:r.a.name||"(sem nome)",s:c.classes?null:rotuloCurto(r.a.name),
                           v:valueFn(r),raw:r.value,c:order.colorOf(r.a.id)}));
   if(rest.length){

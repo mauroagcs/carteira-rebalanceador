@@ -760,7 +760,8 @@ async function testeCotacoes(browser, plano) {
       if (r.cls.oculto || r.cls.titulo !== "Dividir o aporte") prob.push("aba de classes sem 'Dividir o aporte'");
       if (!r.cons) prob.push("consolidado mostra lista de compras");
       if (!r.dev) prob.push("distância do alvo fora de ordem ou com linha vazia");
-      if (!r.legenda.includes("ITSA4") || !r.legenda.includes("KLBN11")) prob.push("legenda sem o código curto: " + r.legenda);
+      // alvos 35%, 40%, 25%: por tamanho sairia KLBN11 primeiro; a legenda segue a ordem da tabela
+      if (r.legenda.join() !== "ITSA4,KLBN11,WEGE3") prob.push("legenda fora da ordem da tabela ou sem o código curto: " + r.legenda);
       if (r.centro[0] !== "Alvo" || !/3 ativos/.test(r.centro[1])) prob.push("centro da rosca: " + r.centro);
       if (r.textoSvg) prob.push("texto dentro do SVG da rosca (encolhe no celular)");
       if (!r.campos) prob.push("campo formatado não volta ao mesmo número");
@@ -770,7 +771,7 @@ async function testeCotacoes(browser, plano) {
         prob.push("aviso com Desfazer: " + JSON.stringify(t));
       prob.push(...erros);
       if (prob.length) falhou("telas de leitura", prob.join("\n        "));
-      else ok("comprar este mês fecha no aporte e em ordem; roscas com centro e código; distância ordenada; " +
+      else ok("comprar este mês fecha no aporte e em ordem; roscas na ordem da tabela, com centro e código; distância ordenada; " +
               "campos com milhar; euro aceita vírgula; aviso flutuante desfaz");
       await ctx.close();
     }

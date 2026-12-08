@@ -147,6 +147,8 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
   acima e omite linhas sem alvo e sem posição.
 - Legenda das roscas usa o código como o usuário escreveu (`rotuloCurto()`); o nome
   inteiro fica no `title`. No celular as duas roscas ficam lado a lado.
+- Fatias e legenda das roscas seguem **a ordem da tabela** (a que o usuário
+  arrastou), não o tamanho; os grupos "Outros" vão no fim. Pedido do usuário.
 - **"Comprar este mês" (`#compras`)** repete a conta da tabela (`r.alloc`), só com
   quem recebe algo, do maior valor ao menor. Na aba de classes vira "Dividir o
   aporte"; no consolidado e com aporte zero some.
