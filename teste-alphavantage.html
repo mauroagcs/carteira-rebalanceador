@@ -55,7 +55,12 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 const BASE="https://www.alphavantage.co/query?";
 
 /* Uma consulta. Distingue: o navegador bloqueou (CORS ou sem rede), a API recusou, ou deu certo. */
+/* A conta gratuita aceita 1 consulta por segundo: espera um pouco antes de cada uma. */
+let ultima=0;
 async function consulta(params,chave){
+  const falta=1200-(Date.now()-ultima);
+  if(falta>0)await new Promise(r=>setTimeout(r,falta));
+  ultima=Date.now();
   const url=BASE+new URLSearchParams(Object.assign({},params,{apikey:chave})).toString();
   let r;
   try{ r=await fetch(url); }

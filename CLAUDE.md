@@ -200,6 +200,19 @@ lembra disso até fechar o app (`brapiUmPorVez`). Chave recusada (401) gera avis
 próprio e não mexe em nenhum preço. A data dos preços (`quandoPrecos()`) fica no
 resumo do topo, junto do total: na barra da tabela não cabia no iPhone SE.
 
+**Exterior: Alpha Vantage** (`S.avKey`, opcional, guardada como a da brapi; só
+entra no `snapshot()` se existir). Cobre o que a lista marca como ETFs irlandeses
+(Londres `.LON` em dólar; Xetra `.DEX` em euro), ETFs EUA, Stocks e REITs — e só
+quando a moeda da linha é a da bolsa (`simboloAV()`), senão o preço viria em outra
+moeda. Testado no iPhone do usuário (09/12/2026): o Safari consulta direto e
+VWRA.LON veio certo. Limites do grátis, vistos na resposta dela: 1 consulta por
+segundo e 25 por dia. Por isso: uma consulta por ativo com 1,1 s entre elas, do
+maior valor investido ao menor, e "cota diária acabou antes de: …" quando
+esgota. A chave **vai no endereço** da consulta: é o único jeito que a Alpha
+Vantage aceita (a da brapi continua no cabeçalho). Contorno azul (`--s1`).
+`teste-alphavantage.html` é a página de diagnóstico (chave digitada, não
+guardada).
+
 Toda falha cai para o modo manual com o último preço conhecido, e diz no rodapé o
 que ficou sem retorno.
 
@@ -223,7 +236,8 @@ Rode `python3 tools/verificar.py`. Só publique com "Tudo certo" (código 0);
   compras fecha no aporte, roscas e distância do alvo no formato certo, campos
   com milhar, euro aceita vírgula e o aviso flutuante desfaz; cotações da B3 só no
   botão, chave no cabeçalho, um por vez quando o plano recusa lote (brapi
-  simulada), contorno verde e legenda da fonte, e a barra com ↻ Preços não
+  simulada), Alpha Vantage simulada (1 por segundo, chave só no endereço dela,
+  contorno azul, cota esgotada), contorno verde e legenda da fonte, e a barra com ↻ Preços não
   quebra linha no iPhone.
 
 Ao mudar o formato dos dados, acrescente o formato anterior como caso em

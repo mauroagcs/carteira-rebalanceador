@@ -340,12 +340,22 @@ async function testeCotacoes(browser, plano) {
   const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization",
                  "Content-Type": "application/json" };
   const PRECOS = { ITSA4: 11.11, KLBN11: 22.22, WEGE3: 55.55 };
+  const av = [];        // consultas à Alpha Vantage: { sym, url, t }
   await pg.unroute(/^https?:/);
   await pg.route(/^https?:/, r => {
     const req = r.request(), url = req.url();
     if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: CORS });
     if (/awesomeapi/.test(url)) return r.fulfill({ status: 200, headers: CORS, body: JSON.stringify({
       USDBRL: { bid: "5.50" }, EURBRL: { bid: "6.40" }, GBPBRL: { bid: "7.30" } }) });
+    if (/www\.alphavantage\.co/.test(url)) {
+      const u = new URL(url), sym = u.searchParams.get("symbol");
+      av.push({ sym, url, t: Date.now(), auth: req.headers()["authorization"] || "" });
+      // "parcial": a cota do dia já acabou; senão VWRA.LON tem preço e VWCE.DEX volta vazio
+      const corpo = plano === "parcial" ? { Information: "Thank you for using Alpha Vantage! ... 25 requests per day" }
+                  : sym === "VWRA.LON" ? { "Global Quote": { "01. symbol": sym, "05. price": "150.5000" } }
+                  : { "Global Quote": {} };
+      return r.fulfill({ status: 200, headers: CORS, body: JSON.stringify(corpo) });
+    }
     if (/brapi\.dev/.test(url)) {
       const tks = decodeURIComponent(url.split("/quote/")[1].split("?")[0]).split(",");
       pedidos.push({ tks, url, auth: req.headers()["authorization"] || "" });
@@ -366,15 +376,52 @@ async function testeCotacoes(browser, plano) {
     const ab = await pg.evaluate(() => ({ rate: S.rate, pricesAt: S.pricesAt,
       precos: S.portfolios[2].assets.map(a => a.price), botao: !$("#buscarprecos").hidden }));
     if (pedidos.length) prob.push("abrir o app consultou a brapi");
+    if (av.length) prob.push("abrir o app consultou a Alpha Vantage");
+    if (plano !== "token") await pg.evaluate(() => { S.avKey = "chave-av-teste"; });
     if (ab.rate !== 5.5) prob.push("dólar não atualizou ao abrir: " + ab.rate);
     if (ab.pricesAt !== antes) prob.push("abrir marcou os preços como atualizados");
     if (!ab.botao) prob.push("botão ↻ Preços não aparece na aba de ativos");
-    await pg.click("#buscarprecos"); await pg.waitForTimeout(800);
+    const buscar = async () => {
+      await pg.click("#buscarprecos");
+      await pg.waitForFunction(() => !$("#buscarprecos").disabled && !buscando, null, { timeout: 20000 });
+      await pg.waitForTimeout(100);
+    };
+    await buscar();
     const r = await pg.evaluate(() => ({
       precos: S.portfolios[2].assets.map(a => a.price), status: $("#status").textContent,
       travados: document.querySelectorAll("#tbody .auto").length,
       editaveis: document.querySelectorAll("#tbody input.num").length }));
     if (pedidos.some(p => /token-de-teste/.test(p.url))) prob.push("token apareceu na URL");
+    if (av.some(c => c.auth)) prob.push("chave da brapi foi para a Alpha Vantage");
+    if (pedidos.some(p => /chave-av-teste/.test(p.url))) prob.push("chave da Alpha Vantage foi para a brapi");
+    if (plano === "token" && av.length) prob.push("sem chave da Alpha Vantage, consultou mesmo assim");
+    if (plano !== "token") {
+      const ex = await pg.evaluate(() => ({ a: S.portfolios.find(p => p.id === "cart_ex").assets.map(x => [x.price, x.api || ""]),
+        status: $("#status").textContent }));
+      const syms = av.slice(0, 2).map(c => c.sym).join();
+      const ritmo = av.slice(1).every((c, i) => c.t - av[i].t >= 1000);
+      if (!av.every(c => /apikey=chave-av-teste/.test(c.url))) prob.push("chave da Alpha Vantage não foi na consulta");
+      if (!/VWRA\.LON/.test(syms) || (plano === "gratis" && !/VWCE\.DEX/.test(syms))) prob.push("códigos pedidos à Alpha Vantage: " + syms);
+      if (av.some(c => /ISF/.test(c.sym))) prob.push("ISF (fora da lista) foi pedido à Alpha Vantage");
+      if (!ritmo) prob.push("consultas à Alpha Vantage com menos de 1 s de intervalo");
+      if (plano === "gratis") {
+        if (ex.a[0][0] !== 150.5 || ex.a[0][1] !== "alphavantage") prob.push("VWRA não veio da Alpha Vantage: " + JSON.stringify(ex.a));
+        if (ex.a[1][1]) prob.push("VWCE sem retorno ficou marcado");
+        if (!/Sem retorno para: .*VWCE/.test(ex.status)) prob.push("aviso não citou VWCE: " + ex.status);
+        await pg.evaluate(() => { S.activeId = "cart_ex"; renderAll(); });
+        const azul = await pg.evaluate(() => {
+          const i = document.querySelector("#tbody input.api");
+          return { n: document.querySelectorAll("#tbody input.api").length,
+                   cor: i && i.style.getPropertyValue("--apicor"), leg: $("#legapi").textContent };
+        });
+        if (azul.n !== 1 || azul.cor !== "var(--s1)") prob.push("contorno azul: " + JSON.stringify(azul));
+        if (!/Alpha Vantage, \d\d\/\d\d/.test(azul.leg)) prob.push("legenda sem a Alpha Vantage: " + azul.leg);
+        await pg.evaluate(() => { S.activeId = "cart_br"; renderAll(); });
+      } else {
+        if (ex.a.some(x => x[1])) prob.push("cota esgotada marcou preço");
+        if (!/cota diária da Alpha Vantage acabou antes de: VWRA/.test(ex.status)) prob.push("aviso de cota: " + ex.status);
+      }
+    }
     if (!pedidos.length || !pedidos.every(p => p.auth === "Bearer token-de-teste")) prob.push("token não foi no cabeçalho");
     if (plano === "token") {
       if (!/recusou a chave/.test(r.status)) prob.push("token recusado sem aviso: " + r.status);
@@ -399,7 +446,7 @@ async function testeCotacoes(browser, plano) {
       if (r.editaveis < 9) prob.push("campos de preço não editáveis");
       const lotes = pedidos.filter(p => p.tks.length > 1).length;
       // segunda busca: já sabe que é um por vez, não tenta o lote de novo
-      await pg.click("#buscarprecos"); await pg.waitForTimeout(800);
+      await buscar();
       const lotes2 = pedidos.filter(p => p.tks.length > 1).length;
       if (lotes !== 1 || lotes2 !== 1) prob.push("lote tentado " + lotes2 + " vez(es); devia ser 1");
       // desfazer volta os preços (e as marcas) de antes da busca
@@ -418,7 +465,9 @@ async function testeCotacoes(browser, plano) {
   const nome = { gratis: "plano que recusa lote", parcial: "lote respondido em parte", token: "token recusado" }[plano];
   if (prob.length) falhou("cotações da B3 (" + nome + ")", prob.join("\n        "));
   else ok("cotações da B3 (" + nome + "): só no botão, token no cabeçalho, " +
-          (plano === "token" ? "aviso claro e preços intactos" : "um por vez quando preciso, editável e desfazível"));
+          (plano === "token" ? "aviso claro e preços intactos" : "um por vez quando preciso, editável e desfazível") +
+          (plano === "gratis" ? "; Alpha Vantage: 1 por segundo, contorno azul, sem retorno avisado" :
+           plano === "parcial" ? "; Alpha Vantage com cota esgotada avisa e não mexe" : ""));
 }
 
 /* ---------------------------------------------------------------- testes */
