@@ -548,7 +548,7 @@ async function testeFinnhub(browser) {
     const roxo = await pg.evaluate(() => ({
       cores: [...document.querySelectorAll("#tbody input.api")].map(i => i.style.getPropertyValue("--apicor")).sort().join(),
       leg: $("#legapi").textContent, salvo: JSON.parse(snapshot()).fhKey }));
-    if (roxo.cores !== "var(--s1),var(--s4)") prob.push("contornos: " + roxo.cores + " (esperado azul e roxo)");
+    if (roxo.cores !== "var(--s1),var(--s16)") prob.push("contornos: " + roxo.cores + " (esperado azul e roxo)");
     if (!/preço do Finnhub, \d\d\/\d\d/.test(roxo.leg)) prob.push("legenda sem o Finnhub: " + roxo.leg);
     if (roxo.salvo !== "chave-fh-teste") prob.push("chave do Finnhub não foi guardada no aparelho");
     // chave recusada: aviso e nenhum preço mexido

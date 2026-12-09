@@ -133,7 +133,7 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
 - **Preço sempre editável, mesmo com cotação da brapi.** Antes travava com ponto
   verde; com a busca só no botão, travar atrapalhava. A busca entra no *Desfazer*.
 - **Preço de fonte automática = só o contorno colorido** (verde para a brapi; a
-  Alpha Vantage é azul, `--s1`; Finnhub, roxo, `--s4`). Uma legenda no fim da tabela
+  Alpha Vantage é azul, `--s1`; Finnhub, violeta, `--s16`: o `--s4` parecia rosa no escuro). Uma legenda no fim da tabela
   (`#legapi`) diz a fonte e a hora. Uma versão com data embaixo de cada preço foi
   recusada pelo usuário: poluía e fazia a caixa subir. Digitar o preço, colar
   lista, trocar o nome ou a moeda tiram o contorno; ativo pedido que não voltou
@@ -210,7 +210,7 @@ EUA (VWRA.L voltou 403). Testado no iPhone do usuário (09/12/2026): VOO, AAPL e
 vieram certos com a chave no cabeçalho. O app pede um por vez, no máximo 55 por
 minuto; `c=0` é código desconhecido ("Sem retorno para"); 401 é chave recusada (aviso,
 nenhum preço mexido); 429 espera 3 s, tenta uma vez e depois avisa. Contorno roxo
-(`--s4`); legenda "preço do Finnhub" (`de:"do"` em `APIS`). Pedido antes da Alpha
+(`--s16`); legenda "preço do Finnhub" (`de:"do"` em `APIS`). Pedido antes da Alpha
 Vantage. **Sem chave do Finnhub, os EUA voltam para a Alpha Vantage**, como antes,
 e o aviso sugere a chave.
 
