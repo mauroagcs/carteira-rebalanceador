@@ -469,7 +469,8 @@
       acompanhamento de longo prazo.</p>
       <p>ETFs irlandeses e ETFs, stocks e REITs dos EUA vêm da Alpha Vantage, com outra chave gratuita
       colada no mesmo lugar. A cota grátis é de 25 consultas por dia, uma por ativo, e o app espera um
-      segundo entre elas; o que vale mais na carteira vem primeiro. A moeda da linha precisa ser a da
+      segundo entre elas; o que vale mais na carteira vem primeiro, e o que já veio hoje não é pedido de
+      novo. A moeda da linha precisa ser a da
       bolsa: U$ para Londres e EUA, € para a Xetra.</p>
       <p>Preço que veio da brapi fica com contorno verde; da Alpha Vantage, azul. A legenda no fim da
       tabela diz a hora. O preço continua editável depois da busca, e a busca pode ser desfeita. Renda
@@ -1736,7 +1737,8 @@ function openAutoDialog(){
     "para poupar a cota do plano gratuito; vêm com cerca de 15 minutos de atraso.<br>"+
     "<strong>ETFs irlandeses, ETFs, stocks e REITs dos EUA</strong> usam a chave gratuita da "+
     "<a href='https://www.alphavantage.co/support/#api-key' target='_blank' rel='noopener'>Alpha Vantage</a> "+
-    "(25 consultas por dia, uma por ativo; o que vale mais na carteira vem primeiro). "+
+    "(25 consultas por dia, uma por ativo; o que vale mais na carteira vem primeiro, e o que já veio "+
+    "hoje não é pedido de novo). "+
     "A moeda da linha precisa ser a da bolsa: U$ para Londres e EUA, \u20ac para a Xetra.";
   md.appendChild(hint);
   const inp=document.createElement("input");
@@ -2978,6 +2980,18 @@ function codigosAV(){
     p.assets.forEach(a=>{ const s=simboloAV(a); if(s)val[s]=(val[s]||0)+(a.qty||0)*(emBRL(a)||0); }); });
   return Object.keys(val).sort((x,y)=>val[y]-val[x]);
 }
+const mesmoDia=(t,u)=>{const a=new Date(t),b=new Date(u);
+  return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();};
+/* Já veio hoje pela Alpha Vantage: não gasta a cota de novo. Para buy and hold, um preço
+   por dia do exterior basta; um segundo toque no mesmo dia só busca o que faltou. */
+function avJaHoje(sym){
+  const t=S.apiEm&&S.apiEm.alphavantage;
+  if(!t||!mesmoDia(t,Date.now()))return false;
+  let algum=false, todos=true;
+  S.portfolios.forEach(p=>{ if(!isDeAtivos(p))return;
+    p.assets.forEach(a=>{ if(simboloAV(a)===sym){ algum=true; if(a.api!=="alphavantage")todos=false; } }); });
+  return algum&&todos;
+}
 const espera=ms=>new Promise(r=>setTimeout(r,ms));
 /* A Alpha Vantage só aceita a chave no endereço da consulta (vai por HTTPS, direto a ela). */
 async function consultaAV(sym){
@@ -3029,12 +3043,15 @@ async function atualizarAutomatico(manual){
     }
     semRede=semRede&&b3.semRede;
   }
-  const listaAV=manual&&S.avKey?codigosAV():[];
+  const todosAV=manual&&S.avKey?codigosAV():[];
+  const listaAV=todosAV.filter(sym=>!avJaHoje(sym));
+  const avPulados=todosAV.length-listaAV.length;
   if(listaAV.length){
     av=await buscarAV(listaAV,(k,n)=>{bt.textContent="Exterior "+k+"/"+n+"\u2026";});
     if(!av.chaveRecusada){
       if(Object.keys(av.achados).length)guardarDesfazer();
-      nAV=aplicarPrecos(av.achados,Object.keys(av.achados).concat(Object.keys(av.faltando)),
+      // quem ficou sem cota também perde o azul: o contorno só vale para o que veio agora
+      nAV=aplicarPrecos(av.achados,Object.keys(av.achados).concat(Object.keys(av.faltando),av.semCota),
                         "alphavantage",simboloAV);
     }
     semRede=semRede&&av.semRede;
@@ -3065,6 +3082,8 @@ async function atualizarAutomatico(manual){
   const faltam=[].concat(b3&&!b3.tokenRecusado?Object.keys(b3.faltando):[],
                          av?Object.keys(av.faltando).map(curto):[]);
   if(faltam.length)msg+=" Sem retorno para: "+faltam.join(", ")+".";
+  if(avPulados)msg+=" "+avPulados+(avPulados===1?" ativo do exterior já tinha":" ativos do exterior já tinham")+
+    " vindo hoje e não gastaram cota.";
   if(av&&av.semCota.length)msg+=" A cota diária da Alpha Vantage acabou antes de: "+
     av.semCota.map(curto).join(", ")+" (amanhã renova).";
   if(precos)flashUndo(msg); else flash(msg);

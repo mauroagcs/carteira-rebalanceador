@@ -208,7 +208,11 @@ moeda. Testado no iPhone do usuário (09/12/2026): o Safari consulta direto e
 VWRA.LON veio certo. Limites do grátis, vistos na resposta dela: 1 consulta por
 segundo e 25 por dia. Por isso: uma consulta por ativo com 1,1 s entre elas, do
 maior valor investido ao menor, e "cota diária acabou antes de: …" quando
-esgota. A chave **vai no endereço** da consulta: é o único jeito que a Alpha
+esgota. O que já veio hoje pela Alpha Vantage não é pedido de novo (`avJaHoje()`);
+quem ficou sem cota perde o contorno azul. Código da B3 nunca vai para ela (a
+categoria da lista decide a fonte). Com stock picking a cota vai faltar: o plano é
+uma terceira fonte só para os EUA (Twelve Data ou Finnhub, a testar no iPhone),
+entrando em `APIS` com outra cor. A chave **vai no endereço** da consulta: é o único jeito que a Alpha
 Vantage aceita (a da brapi continua no cabeçalho). Contorno azul (`--s1`).
 `teste-alphavantage.html` é a página de diagnóstico (chave digitada, não
 guardada).

@@ -377,7 +377,12 @@ async function testeCotacoes(browser, plano) {
       precos: S.portfolios[2].assets.map(a => a.price), botao: !$("#buscarprecos").hidden }));
     if (pedidos.length) prob.push("abrir o app consultou a brapi");
     if (av.length) prob.push("abrir o app consultou a Alpha Vantage");
-    if (plano !== "token") await pg.evaluate(() => { S.avKey = "chave-av-teste"; });
+    if (plano !== "token") await pg.evaluate(() => {
+      S.avKey = "chave-av-teste";
+      // VWRA com preço da Alpha Vantage de ontem: na busca de hoje é pedido de novo
+      S.portfolios.find(p => p.id === "cart_ex").assets[0].api = "alphavantage";
+      S.apiEm = { alphavantage: Date.now() - 86400000 };
+    });
     if (ab.rate !== 5.5) prob.push("dólar não atualizou ao abrir: " + ab.rate);
     if (ab.pricesAt !== antes) prob.push("abrir marcou os preços como atualizados");
     if (!ab.botao) prob.push("botão ↻ Preços não aparece na aba de ativos");
@@ -403,6 +408,8 @@ async function testeCotacoes(browser, plano) {
       if (!av.every(c => /apikey=chave-av-teste/.test(c.url))) prob.push("chave da Alpha Vantage não foi na consulta");
       if (!/VWRA\.LON/.test(syms) || (plano === "gratis" && !/VWCE\.DEX/.test(syms))) prob.push("códigos pedidos à Alpha Vantage: " + syms);
       if (av.some(c => /ISF/.test(c.sym))) prob.push("ISF (fora da lista) foi pedido à Alpha Vantage");
+      const daB3 = av.filter(c => /^(ITSA4|KLBN11|WEGE3)/.test(c.sym));
+      if (daB3.length) prob.push("código da B3 pedido à Alpha Vantage: " + daB3.map(c => c.sym));
       if (!ritmo) prob.push("consultas à Alpha Vantage com menos de 1 s de intervalo");
       if (plano === "gratis") {
         if (ex.a[0][0] !== 150.5 || ex.a[0][1] !== "alphavantage") prob.push("VWRA não veio da Alpha Vantage: " + JSON.stringify(ex.a));
@@ -448,6 +455,10 @@ async function testeCotacoes(browser, plano) {
       // segunda busca: já sabe que é um por vez, não tenta o lote de novo
       await buscar();
       const lotes2 = pedidos.filter(p => p.tks.length > 1).length;
+      if (plano === "gratis") {
+        const vwra = av.filter(c => c.sym === "VWRA.LON").length, vwce = av.filter(c => c.sym === "VWCE.DEX").length;
+        if (vwra !== 1 || vwce !== 2) prob.push("segundo toque no dia: VWRA pedido " + vwra + "x (esperado 1), VWCE " + vwce + "x (esperado 2)");
+      }
       if (lotes !== 1 || lotes2 !== 1) prob.push("lote tentado " + lotes2 + " vez(es); devia ser 1");
       // desfazer volta os preços (e as marcas) de antes da busca
       await pg.evaluate(() => { S.portfolios[2].assets[0].price = 99; });
