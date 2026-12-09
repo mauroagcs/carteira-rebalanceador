@@ -144,7 +144,9 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
 - **Aviso flutuante (`#toast`) só recebe toque no botão.** O resto deixa o toque
   passar: cobrindo o pé da tela, ele impedia abrir a linha que estava embaixo. Não
   aparece com o teclado aberto, nem na busca automática de cotações ao abrir; o
-  rodapé da página recebe a mensagem sempre.
+  rodapé da página recebe a mensagem sempre. No tema escuro ele (e a etiqueta das
+  roscas, `.tip`) é cinza médio (`--float-bg`), não branco: o branco ofuscava no
+  escuro. No claro continua invertido (escuro). Pedido do usuário.
 
 ## Gráficos
 

@@ -24,6 +24,8 @@
     --good:#0ca30c; --warning:#fab219; --serious:#ec835a; --critical:#d03b3b;
     --div-low:#2a78d6; --div-high:#d03b3b; --div-mid:#f0efec;
     --input-bg:#fffaed; --input-ring:#e8d9a8;
+    /* avisos flutuantes: no claro, invertidos; no escuro, cinza médio (branco ofuscava) */
+    --float-bg:#0b0b0b; --float-ink:#fcfcfb; --float-line:transparent; --float-shadow:rgba(0,0,0,.28);
   }
   @media (prefers-color-scheme: dark){
     :root:where(:not([data-theme="light"])){
@@ -36,6 +38,7 @@
       --s16:#8e45fb; --s17:#d60697; --s18:#ec5d4d; --s19:#9f01b1; --s20:#ad6905;
 --div-low:#3987e5; --div-high:#d03b3b; --div-mid:#383835;
       --input-bg:#2a2616; --input-ring:#5a4f28;
+      --float-bg:#3a3a37; --float-ink:#f0efec; --float-line:rgba(255,255,255,.10); --float-shadow:rgba(0,0,0,.6);
     }
   }
   :root[data-theme="dark"]{
@@ -48,6 +51,7 @@
       --s16:#8e45fb; --s17:#d60697; --s18:#ec5d4d; --s19:#9f01b1; --s20:#ad6905;
 --div-low:#3987e5; --div-high:#d03b3b; --div-mid:#383835;
     --input-bg:#2a2616; --input-ring:#5a4f28;
+    --float-bg:#3a3a37; --float-ink:#f0efec; --float-line:rgba(255,255,255,.10); --float-shadow:rgba(0,0,0,.6);
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--plane);color:var(--ink);
@@ -235,15 +239,16 @@
   .toast{position:fixed;left:0;right:0;margin:0 auto;width:fit-content;bottom:calc(16px + env(safe-area-inset-bottom));z-index:85;
     transform:translateY(20px);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;
     display:flex;align-items:center;gap:12px;max-width:min(92vw,520px);padding:10px 12px 10px 16px;
-    border-radius:12px;background:var(--ink);color:var(--surface);font-size:13.5px;
-    box-shadow:0 10px 30px rgba(0,0,0,.28)}
+    border-radius:12px;background:var(--float-bg);color:var(--float-ink);font-size:13.5px;
+    border:1px solid var(--float-line);box-shadow:0 10px 30px var(--float-shadow)}
   /* só o botão recebe toque: o resto do aviso deixa passar para a linha que estiver embaixo */
   .toast.on{opacity:1;transform:none}
   .toast.on .btn{pointer-events:auto}
-  .toast .btn{background:transparent;color:var(--surface);border-color:color-mix(in srgb,var(--surface) 45%,transparent);
+  .toast .btn{background:transparent;color:var(--float-ink);border-color:color-mix(in srgb,var(--float-ink) 35%,transparent);
     flex:0 0 auto;font-weight:650}
   svg{display:block;max-width:100%;height:auto}
-  .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);
+  .tip{position:fixed;pointer-events:none;background:var(--float-bg);color:var(--float-ink);
+    border:1px solid var(--float-line);box-shadow:0 6px 18px var(--float-shadow);
     padding:6px 9px;border-radius:7px;font-size:12px;opacity:0;transition:opacity .1s;z-index:50;
     font-variant-numeric:tabular-nums;white-space:nowrap}
 
