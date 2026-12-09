@@ -481,6 +481,105 @@ async function testeCotacoes(browser, plano) {
            plano === "parcial" ? "; Alpha Vantage com cota esgotada avisa e não mexe" : ""));
 }
 
+
+/* Finnhub (EUA): chave só no cabeçalho, contorno roxo, EUA fora da Alpha Vantage
+   quando há chave do Finnhub; sem ela, os EUA voltam para a Alpha Vantage. */
+async function testeFinnhub(browser) {
+  const { ctx, pg, erros } = await abrir(browser, ESTADO_ATUAL);
+  const CORS = { "Access-Control-Allow-Origin": "*",
+                 "Access-Control-Allow-Headers": "Authorization, X-Finnhub-Token",
+                 "Content-Type": "application/json" };
+  const fh = [], av = [];
+  await pg.unroute(/^https?:/);
+  await pg.route(/^https?:/, r => {
+    const req = r.request(), url = req.url();
+    if (req.method() === "OPTIONS") return r.fulfill({ status: 204, headers: CORS });
+    if (/awesomeapi/.test(url)) return r.fulfill({ status: 200, headers: CORS, body: JSON.stringify({
+      USDBRL: { bid: "5.50" }, EURBRL: { bid: "6.40" }, GBPBRL: { bid: "7.30" } }) });
+    if (/finnhub\.io/.test(url)) {
+      const sym = new URL(url).searchParams.get("symbol"), tok = req.headers()["x-finnhub-token"] || "";
+      fh.push({ sym, url, tok });
+      if (tok !== "chave-fh-teste") return r.fulfill({ status: 401, headers: CORS, body: '{"error":"Invalid API key"}' });
+      const c = sym === "VOO" ? 512.34 : 0;       // AAPL: código "desconhecido" (c=0)
+      return r.fulfill({ status: 200, headers: CORS, body: JSON.stringify({ c, d: 0, dp: 0, h: c, l: c, o: c, pc: c, t: 1 }) });
+    }
+    if (/www\.alphavantage\.co/.test(url)) {
+      const sym = new URL(url).searchParams.get("symbol");
+      av.push(sym);
+      const corpo = sym === "VWRA.LON" ? { "Global Quote": { "05. price": "150.5000" } }
+                  : sym === "VOO" ? { "Global Quote": { "05. price": "500.0000" } } : { "Global Quote": {} };
+      return r.fulfill({ status: 200, headers: CORS, body: JSON.stringify(corpo) });
+    }
+    if (/brapi\.dev/.test(url)) return r.fulfill({ status: 200, headers: CORS, body: '{"results":[]}' });
+    return r.abort();
+  });
+  const prob = [];
+  const buscar = async () => {
+    await pg.click("#buscarprecos");
+    await pg.waitForFunction(() => !$("#buscarprecos").disabled && !buscando, null, { timeout: 20000 });
+    await pg.waitForTimeout(100);
+  };
+  const ex = () => pg.evaluate(() => ({ a: S.portfolios.find(p => p.id === "cart_ex").assets.map(x => [x.name.split(" ")[0], x.price, x.api || ""]),
+    status: $("#status").textContent }));
+  try {
+    await pg.reload(); await pg.waitForTimeout(1200);
+    if (fh.length) prob.push("abrir o app consultou o Finnhub");
+    await pg.evaluate(() => {
+      const c = S.portfolios.find(p => p.id === "cart_ex");
+      c.assets.push({ id: "b4", name: "VOO — Vanguard S&P 500", target: 0, qty: 1, price: 480, cur: "USD" },
+                    { id: "b5", name: "AAPL", target: 0, qty: 2, price: 200, cur: "USD" },
+                    { id: "b6", name: "O", target: 0, qty: 5, price: 55, cur: "BRL" });   // moeda errada: não vai
+      S.avKey = "chave-av-teste"; S.fhKey = "chave-fh-teste";
+      S.activeId = "cart_ex"; renderAll();
+    });
+    await buscar();
+    let e = await ex();
+    if (!fh.length || !fh.every(c => c.tok === "chave-fh-teste")) prob.push("chave do Finnhub não foi no cabeçalho");
+    if (fh.some(c => /chave-fh-teste|token=/.test(c.url))) prob.push("chave do Finnhub apareceu no endereço");
+    const pedFH = fh.map(c => c.sym).sort().join();
+    if (pedFH !== "AAPL,VOO") prob.push("pedidos ao Finnhub: " + pedFH + " (esperado AAPL,VOO)");
+    if (av.some(s => /^(VOO|AAPL|O)$/.test(s))) prob.push("com chave do Finnhub, EUA foram para a Alpha Vantage: " + av);
+    if (!av.includes("VWRA.LON")) prob.push("irlandês não foi para a Alpha Vantage: " + av);
+    const voo = e.a.find(x => x[0] === "VOO"), aapl = e.a.find(x => x[0] === "AAPL");
+    if (voo[1] !== 512.34 || voo[2] !== "finnhub") prob.push("VOO não veio do Finnhub: " + JSON.stringify(voo));
+    if (aapl[2]) prob.push("AAPL sem retorno ficou marcado");
+    if (!/Sem retorno para: .*AAPL/.test(e.status)) prob.push("aviso não citou AAPL: " + e.status);
+    if (!/1 do Finnhub/.test(e.status)) prob.push("aviso sem a contagem do Finnhub: " + e.status);
+    const roxo = await pg.evaluate(() => ({
+      cores: [...document.querySelectorAll("#tbody input.api")].map(i => i.style.getPropertyValue("--apicor")).sort().join(),
+      leg: $("#legapi").textContent, salvo: JSON.parse(snapshot()).fhKey }));
+    if (roxo.cores !== "var(--s1),var(--s4)") prob.push("contornos: " + roxo.cores + " (esperado azul e roxo)");
+    if (!/preço do Finnhub, \d\d\/\d\d/.test(roxo.leg)) prob.push("legenda sem o Finnhub: " + roxo.leg);
+    if (roxo.salvo !== "chave-fh-teste") prob.push("chave do Finnhub não foi guardada no aparelho");
+    // chave recusada: aviso e nenhum preço mexido
+    const n0 = fh.length;
+    await pg.evaluate(() => { S.fhKey = "chave-ruim"; });
+    await buscar();
+    e = await ex();
+    if (!/Finnhub recusou a chave/.test(e.status)) prob.push("chave recusada sem aviso: " + e.status);
+    if (fh.length !== n0 + 1) prob.push("com a chave recusada, continuou consultando (" + (fh.length - n0) + ")");
+    if (e.a.find(x => x[0] === "VOO")[1] !== 512.34) prob.push("chave recusada mexeu no preço");
+    // sem chave do Finnhub: EUA voltam para a Alpha Vantage, com dica
+    await pg.evaluate(() => { S.fhKey = ""; });
+    const n1 = fh.length;
+    await buscar();
+    e = await ex();
+    if (fh.length !== n1) prob.push("sem chave, consultou o Finnhub");
+    if (!av.includes("VOO") || !av.includes("AAPL")) prob.push("sem chave do Finnhub, EUA não foram para a Alpha Vantage: " + av);
+    if (av.includes("O")) prob.push("REIT com moeda errada foi consultado");
+    const voo2 = e.a.find(x => x[0] === "VOO");
+    if (voo2[1] !== 500 || voo2[2] !== "alphavantage") prob.push("VOO pela Alpha Vantage: " + JSON.stringify(voo2));
+    if (!/chave gratuita do Finnhub/.test(e.status)) prob.push("sem dica do Finnhub: " + e.status);
+    if (JSON.parse(await pg.evaluate(() => snapshot())).fhKey !== undefined) prob.push("chave vazia entrou nos dados salvos");
+  } finally {
+    prob.push(...erros);
+    await ctx.close();
+  }
+  if (prob.length) falhou("cotações dos EUA (Finnhub)", prob.join("\n        "));
+  else ok("cotações dos EUA (Finnhub simulado): chave só no cabeçalho, contorno roxo, EUA fora da Alpha Vantage; " +
+          "chave recusada avisa e não mexe; sem chave, EUA voltam para a Alpha Vantage");
+}
+
 /* ---------------------------------------------------------------- testes */
 
 (async () => {
@@ -779,6 +878,7 @@ async function testeCotacoes(browser, plano) {
 
     // 16. Cotações da B3: só no botão; plano gratuito, resposta parcial e token recusado.
     for (const plano of ["gratis", "parcial", "token"]) await testeCotacoes(browser, plano);
+    await testeFinnhub(browser);
 
     // 17. Telas de leitura: "Comprar este mês", roscas, distância do alvo, campos
     //     formatados e o aviso flutuante com Desfazer.

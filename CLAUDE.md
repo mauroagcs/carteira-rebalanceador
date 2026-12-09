@@ -132,8 +132,8 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
   velha como nova. O registro também vale em `localhost`, para os testes.
 - **Preço sempre editável, mesmo com cotação da brapi.** Antes travava com ponto
   verde; com a busca só no botão, travar atrapalhava. A busca entra no *Desfazer*.
-- **Preço de fonte automática = só o contorno colorido** (verde para a brapi; uma
-  segunda fonte entra em `APIS` com outra cor, azul). Uma legenda no fim da tabela
+- **Preço de fonte automática = só o contorno colorido** (verde para a brapi; a
+  Alpha Vantage é azul, `--s1`; Finnhub, roxo, `--s4`). Uma legenda no fim da tabela
   (`#legapi`) diz a fonte e a hora. Uma versão com data embaixo de cada preço foi
   recusada pelo usuário: poluía e fazia a caixa subir. Digitar o preço, colar
   lista, trocar o nome ou a moeda tiram o contorno; ativo pedido que não voltou
@@ -192,7 +192,7 @@ Só fora do artifact. Moedas: AwesomeAPI, sem chave, buscadas sozinhas ao abrir.
 Ativos da B3: brapi.dev, com a chave de API do usuário (o app chama de "chave de
 API", como o painel da brapi; no código é `S.brapiToken`), cerca de 15 minutos de
 atraso. **Só quando o usuário toca em ↻ Preços** (`#buscarprecos`), nunca ao abrir:
-o plano gratuito tem cota mensal. Ativos do exterior seguem manuais.
+o plano gratuito tem cota mensal. Exterior: Finnhub para os EUA e Alpha Vantage para Londres e Xetra (abaixo).
 
 O plano gratuito aceita **1 ativo por consulta**; os pagos, lotes. `buscarB3()`
 tenta o lote e, se ele for recusado ou vier incompleto, pede o resto um por vez e
@@ -200,22 +200,33 @@ lembra disso até fechar o app (`brapiUmPorVez`). Chave recusada (401) gera avis
 próprio e não mexe em nenhum preço. A data dos preços (`quandoPrecos()`) fica no
 resumo do topo, junto do total: na barra da tabela não cabia no iPhone SE.
 
+**EUA: Finnhub** (`S.fhKey`, opcional, guardada como as outras; só entra no
+`snapshot()` se existir). Cobre o que a lista marca como ETFs EUA, Stocks e REITs
+(`EUA_CATS`), só com a moeda da linha em dólar (`simboloFH()`). Chave no cabeçalho
+`X-Finnhub-Token`, nunca no endereço. Grátis: 60 consultas por minuto, só bolsa dos
+EUA (VWRA.L voltou 403). Testado no iPhone do usuário (09/12/2026): VOO, AAPL e O
+vieram certos com a chave no cabeçalho. O app pede um por vez, no máximo 55 por
+minuto; `c=0` é código desconhecido ("Sem retorno para"); 401 é chave recusada (aviso,
+nenhum preço mexido); 429 espera 3 s, tenta uma vez e depois avisa. Contorno roxo
+(`--s4`); legenda "preço do Finnhub" (`de:"do"` em `APIS`). Pedido antes da Alpha
+Vantage. **Sem chave do Finnhub, os EUA voltam para a Alpha Vantage**, como antes,
+e o aviso sugere a chave.
+
 **Exterior: Alpha Vantage** (`S.avKey`, opcional, guardada como a da brapi; só
 entra no `snapshot()` se existir). Cobre o que a lista marca como ETFs irlandeses
-(Londres `.LON` em dólar; Xetra `.DEX` em euro), ETFs EUA, Stocks e REITs — e só
-quando a moeda da linha é a da bolsa (`simboloAV()`), senão o preço viria em outra
-moeda. Testado no iPhone do usuário (09/12/2026): o Safari consulta direto e
+(Londres `.LON` em dólar; Xetra `.DEX` em euro) — e, só sem chave do Finnhub, ETFs
+EUA, Stocks e REITs — sempre com a moeda da linha igual à da bolsa (`simboloAV()`),
+senão o preço viria em outra moeda. Testado no iPhone do usuário (09/12/2026): o Safari consulta direto e
 VWRA.LON veio certo. Limites do grátis, vistos na resposta dela: 1 consulta por
 segundo e 25 por dia. Por isso: uma consulta por ativo com 1,1 s entre elas, do
 maior valor investido ao menor, e "cota diária acabou antes de: …" quando
 esgota. O que já veio hoje pela Alpha Vantage não é pedido de novo (`avJaHoje()`);
 quem ficou sem cota perde o contorno azul. Código da B3 nunca vai para ela (a
-categoria da lista decide a fonte). Com stock picking a cota vai faltar: o plano é
-uma terceira fonte só para os EUA (Twelve Data ou Finnhub, a testar no iPhone),
-entrando em `APIS` com outra cor. A chave **vai no endereço** da consulta: é o único jeito que a Alpha
+categoria da lista decide a fonte). Com o Finnhub cuidando dos EUA, a cota
+diária fica para os irlandeses, mesmo com stock picking. A chave **vai no endereço** da consulta: é o único jeito que a Alpha
 Vantage aceita (a da brapi continua no cabeçalho). Contorno azul (`--s1`).
-`teste-alphavantage.html` é a página de diagnóstico (chave digitada, não
-guardada).
+`teste-alphavantage.html` e `teste-finnhub.html` são as páginas de diagnóstico
+(chave digitada, não guardada).
 
 Toda falha cai para o modo manual com o último preço conhecido, e diz no rodapé o
 que ficou sem retorno.
@@ -241,7 +252,9 @@ Rode `python3 tools/verificar.py`. Só publique com "Tudo certo" (código 0);
   com milhar, euro aceita vírgula e o aviso flutuante desfaz; cotações da B3 só no
   botão, chave no cabeçalho, um por vez quando o plano recusa lote (brapi
   simulada), Alpha Vantage simulada (1 por segundo, chave só no endereço dela,
-  contorno azul, cota esgotada), contorno verde e legenda da fonte, e a barra com ↻ Preços não
+  contorno azul, cota esgotada), Finnhub simulado (chave só no cabeçalho, contorno
+  roxo, EUA fora da Alpha Vantage, chave recusada, sem chave volta para a Alpha
+  Vantage), contorno verde e legenda da fonte, e a barra com ↻ Preços não
   quebra linha no iPhone.
 
 Ao mudar o formato dos dados, acrescente o formato anterior como caso em

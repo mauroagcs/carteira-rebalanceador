@@ -467,12 +467,13 @@
       ⋯ &gt; <em>Cotações automáticas…</em> — ele fica guardado só neste aparelho e nunca vai para o
       repositório. Os preços vêm com cerca de 15 minutos de atraso, o que não faz diferença para
       acompanhamento de longo prazo.</p>
-      <p>ETFs irlandeses e ETFs, stocks e REITs dos EUA vêm da Alpha Vantage, com outra chave gratuita
-      colada no mesmo lugar. A cota grátis é de 25 consultas por dia, uma por ativo, e o app espera um
+      <p>ETFs, stocks e REITs dos EUA vêm do Finnhub, com outra chave gratuita colada no mesmo lugar
+      (60 consultas por minuto). ETFs irlandeses vêm da Alpha Vantage, também com chave gratuita; sem a
+      chave do Finnhub, os EUA também vão para ela. A cota grátis da Alpha Vantage é de 25 consultas por dia, uma por ativo, e o app espera um
       segundo entre elas; o que vale mais na carteira vem primeiro, e o que já veio hoje não é pedido de
       novo. A moeda da linha precisa ser a da
       bolsa: U$ para Londres e EUA, € para a Xetra.</p>
-      <p>Preço que veio da brapi fica com contorno verde; da Alpha Vantage, azul. A legenda no fim da
+      <p>Preço que veio da brapi fica com contorno verde; do Finnhub, roxo; da Alpha Vantage, azul. A legenda no fim da
       tabela diz a hora. O preço continua editável depois da busca, e a busca pode ser desfeita. Renda
       fixa, cripto e o que as fontes não devolverem seguem à mão. No app da Claude nada disso funciona: a sandbox
       bloqueia as requisições, e todos os preços seguem manuais.</p>
@@ -1273,9 +1274,13 @@ const B3_CATS={"Ações BR":1,"FIIs":1,"ETFs BR":1};
 /* Fontes automáticas de preço. A caixa do preço ganha o contorno da cor da fonte;
    uma segunda fonte (ETFs do exterior, por exemplo) entra aqui com outra cor. */
 const APIS={brapi:{nome:"brapi",cor:"var(--good)"},
-            alphavantage:{nome:"Alpha Vantage",cor:"var(--s1)"}};
-/* Exterior pela Alpha Vantage: só o que está na lista do app, e só se a moeda da linha
-   for a da bolsa (senão o preço viria em outra moeda). Cota grátis: 25/dia, 1/segundo. */
+            alphavantage:{nome:"Alpha Vantage",cor:"var(--s1)"},
+            finnhub:{nome:"Finnhub",cor:"var(--s4)",de:"do"}};
+/* Exterior: só o que está na lista do app, e só se a moeda da linha for a da bolsa
+   (senão o preço viria em outra moeda). EUA pelo Finnhub (grátis: 60/minuto, só EUA);
+   Londres e Xetra pela Alpha Vantage (grátis: 25/dia, 1/segundo). Sem chave do
+   Finnhub, os EUA também vão para a Alpha Vantage. */
+const EUA_CATS={"ETFs EUA":1,"Stocks":1,"REITs":1};
 const AV_CATS={"ETFs irlandeses":1,"ETFs EUA":1,"Stocks":1,"REITs":1};
 const BRAPI_LIVRES={PETR4:1,VALE3:1,MGLU3:1,ITUB4:1};
 const isClasses=p=>p.kind==="classes";
@@ -1735,10 +1740,12 @@ function openAutoDialog(){
     "<a href='https://brapi.dev' target='_blank' rel='noopener'>brapi.dev</a>: crie a conta, copie a <em>Chave API</em> "+
     "do painel e cole abaixo. Os preços são buscados só quando você toca em \u21bb Preços, "+
     "para poupar a cota do plano gratuito; vêm com cerca de 15 minutos de atraso.<br>"+
-    "<strong>ETFs irlandeses, ETFs, stocks e REITs dos EUA</strong> usam a chave gratuita da "+
+    "<strong>ETFs, stocks e REITs dos EUA</strong> usam a chave gratuita do "+
+    "<a href='https://finnhub.io' target='_blank' rel='noopener'>Finnhub</a> (60 consultas por minuto).<br>"+
+    "<strong>ETFs irlandeses</strong> (Londres e Xetra) usam a chave gratuita da "+
     "<a href='https://www.alphavantage.co/support/#api-key' target='_blank' rel='noopener'>Alpha Vantage</a> "+
     "(25 consultas por dia, uma por ativo; o que vale mais na carteira vem primeiro, e o que já veio "+
-    "hoje não é pedido de novo). "+
+    "hoje não é pedido de novo). Sem a chave do Finnhub, os EUA também vão para ela. "+
     "A moeda da linha precisa ser a da bolsa: U$ para Londres e EUA, \u20ac para a Xetra.";
   md.appendChild(hint);
   const inp=document.createElement("input");
@@ -1748,10 +1755,14 @@ function openAutoDialog(){
   const inpAV=document.createElement("input");
   inpAV.className="tk";inpAV.type="password";inpAV.placeholder="chave da Alpha Vantage (opcional)";
   inpAV.value=S.avKey||"";inpAV.style.marginTop="8px";
+  const inpFH=document.createElement("input");
+  inpFH.className="tk";inpFH.type="password";inpFH.placeholder="chave do Finnhub (opcional)";
+  inpFH.value=S.fhKey||"";inpFH.style.marginTop="8px";
+  md.appendChild(inpFH);
   md.appendChild(inpAV);
   const nota=el("div","linha");
   nota.textContent="As chaves ficam guardadas só neste aparelho, junto com suas carteiras, e nunca vão "+
-    "para o GitHub. A da brapi vai no cabeçalho; a Alpha Vantage só aceita no endereço da consulta, "+
+    "para o GitHub. As da brapi e do Finnhub vão no cabeçalho; a Alpha Vantage só aceita no endereço da consulta, "+
     "que segue criptografado direto para ela.";
   md.appendChild(nota);
   const acts=el("div","acts");
@@ -1760,6 +1771,7 @@ function openAutoDialog(){
   salvar.onclick=()=>{
     S.brapiToken=inp.value.trim();
     S.avKey=inpAV.value.trim();
+    S.fhKey=inpFH.value.trim();
     touch();ov.remove();
     atualizarAutomatico(true);
   };
@@ -2416,7 +2428,7 @@ function renderLegApi(c){
     it.appendChild(cx);
     const t=S.apiEm&&S.apiEm[k], d=t?new Date(t):null;
     const dois=n=>String(n).padStart(2,"0");
-    it.appendChild(el("span",null,"preço da "+APIS[k].nome+
+    it.appendChild(el("span",null,"preço "+(APIS[k].de||"da")+" "+APIS[k].nome+
       (d?", "+dois(d.getDate())+"/"+dois(d.getMonth()+1)+" às "+dois(d.getHours())+":"+dois(d.getMinutes()):"")));
     box.appendChild(it);
   });
@@ -2967,6 +2979,7 @@ const MOEDA_POR_CODIGO=(function(){
 function simboloAV(a){
   const tk=tickerOf(a.name); if(!tk)return null;
   const g=CAT_POR_CODIGO[tk]; if(!g||!AV_CATS[g])return null;
+  if(EUA_CATS[g]&&S.fhKey)return null;                           // com Finnhub, os EUA vão para ele
   const m=MOEDA_POR_CODIGO[tk];
   if((a.cur||"BRL")!==m)return null;
   if(g==="ETFs irlandeses")return tk+(m==="EUR"?".DEX":".LON");   // Xetra em euro; Londres em dólar
@@ -3021,6 +3034,50 @@ async function buscarAV(lista,progresso){
   }
   return {achados,faltando,semCota,chaveRecusada,semRede};
 }
+/* ---- Finnhub (EUA) ---- */
+function simboloFH(a){ return S.fhKey?simboloEUA(a):null; }
+function simboloEUA(a){
+  const tk=tickerOf(a.name); if(!tk)return null;
+  const g=CAT_POR_CODIGO[tk]; if(!g||!EUA_CATS[g])return null;
+  return (a.cur||"BRL")===MOEDA_POR_CODIGO[tk]?tk:null;
+}
+function codigosFH(){
+  const set={};
+  S.portfolios.forEach(p=>{ if(!isDeAtivos(p))return;
+    p.assets.forEach(a=>{ const s=simboloFH(a); if(s)set[s]=1; }); });
+  return Object.keys(set);
+}
+/* Chave no cabeçalho (testado no iPhone do usuário em 09/12/2026: passa). */
+async function consultaFH(sym){
+  let r,j=null;
+  try{ r=await fetch("https://finnhub.io/api/v1/quote?symbol="+encodeURIComponent(sym),
+                     {headers:{"X-Finnhub-Token":S.fhKey}}); }
+  catch(e){ return {erro:"rede"}; }
+  if(r.status===401)return {erro:"chave"};
+  if(r.status===429)return {erro:"limite"};
+  try{ j=await r.json(); }catch(e){ return {erro:"vazio"}; }
+  const v=j&&parseFloat(j.c);
+  return r.ok&&v>0?{preco:v}:{erro:"vazio"};               // c=0: código desconhecido; 403: fora do plano
+}
+async function buscarFH(lista,progresso){
+  const achados={}, faltando={}, semCota=[], horas=[];
+  let chaveRecusada=false, semRede=false;
+  for(let i=0;i<lista.length;i++){
+    // grátis: 60 por minuto; passando de 55 no último minuto, espera abrir vaga
+    while(horas.length&&Date.now()-horas[0]>60000)horas.shift();
+    if(horas.length>=55)await espera(60000-(Date.now()-horas[0])+200);
+    horas.push(Date.now());
+    progresso(i+1,lista.length);
+    let r=await consultaFH(lista[i]);
+    if(r.erro==="limite"){ await espera(3000); r=await consultaFH(lista[i]); }
+    if(r.erro==="limite"){ semCota.push(...lista.slice(i)); break; }
+    if(r.erro==="chave"){ chaveRecusada=true; break; }
+    if(r.erro==="rede"){ semRede=true; break; }
+    if(r.preco)achados[lista[i]]=r.preco; else faltando[lista[i]]=1;
+  }
+  return {achados,faltando,semCota,chaveRecusada,semRede};
+}
+
 const curto=sym=>sym.replace(/\.(LON|DEX)$/,"");
 
 let buscando=false;
@@ -3031,7 +3088,7 @@ async function atualizarAutomatico(manual){
   buscando=true;
   const st=$("#status"), bt=$("#buscarprecos");
   if(manual){st.textContent="Buscando cotações…";bt.disabled=true;bt.textContent="Buscando…";}
-  let moedas=0, nB3=0, nAV=0, semRede=false, b3=null, av=null, desfazer=false;
+  let moedas=0, nB3=0, nAV=0, nFH=0, semRede=false, b3=null, av=null, fh=null, desfazer=false;
   const guardarDesfazer=()=>{ if(!desfazer){pushUndo();desfazer=true;} };   // a busca inteira se desfaz de uma vez
   try{ moedas=await buscarMoedas(); }catch(e){ semRede=true; }
   const lista=manual?ticketsB3().filter(t=>S.brapiToken||BRAPI_LIVRES[t]):[];
@@ -3042,6 +3099,16 @@ async function atualizarAutomatico(manual){
       nB3=aplicarPrecos(b3.achados,lista,"brapi",a=>ehDaB3(a)?tickerOf(a.name):null);
     }
     semRede=semRede&&b3.semRede;
+  }
+  const listaFH=manual?codigosFH():[];
+  if(listaFH.length){
+    fh=await buscarFH(listaFH,(k,n)=>{bt.textContent="EUA "+k+"/"+n+"\u2026";});
+    if(!fh.chaveRecusada){
+      if(Object.keys(fh.achados).length)guardarDesfazer();
+      nFH=aplicarPrecos(fh.achados,Object.keys(fh.achados).concat(Object.keys(fh.faltando),fh.semCota),
+                        "finnhub",simboloFH);
+    }
+    semRede=semRede&&fh.semRede;
   }
   const todosAV=manual&&S.avKey?codigosAV():[];
   const listaAV=todosAV.filter(sym=>!avJaHoje(sym));
@@ -3056,7 +3123,7 @@ async function atualizarAutomatico(manual){
     }
     semRede=semRede&&av.semRede;
   }
-  const precos=nB3+nAV;
+  const precos=nB3+nAV+nFH;
   if(precos)S.pricesAt=Date.now();
   if(moedas||precos)touch();
   buscando=false;
@@ -3071,19 +3138,27 @@ async function atualizarAutomatico(manual){
   const partes=[];
   if(moedas)partes.push(moedas+(moedas===1?" moeda":" moedas"));
   partes.push(precos+(precos===1?" preço":" preços"));
-  let msg=partes.join(" e ")+" atualizados"+(nB3&&nAV?" ("+nB3+" da brapi, "+nAV+" da Alpha Vantage)":"")+".";
+  const porFonte=[[nB3,"da brapi"],[nFH,"do Finnhub"],[nAV,"da Alpha Vantage"]].filter(x=>x[0]);
+  let msg=partes.join(" e ")+" atualizados"+
+    (porFonte.length>1?" ("+porFonte.map(x=>x[0]+" "+x[1]).join(", ")+")":"")+".";
   const ondeChave=" Confira em \u22ef > Cotações automáticas\u2026";
   if(b3&&b3.tokenRecusado)msg="A brapi recusou a chave de API."+ondeChave+" "+msg;
   if(av&&av.chaveRecusada)msg="A Alpha Vantage recusou a chave."+ondeChave+" "+msg;
+  if(fh&&fh.chaveRecusada)msg="O Finnhub recusou a chave."+ondeChave+" "+msg;
   if(!S.brapiToken&&ticketsB3().some(t=>!BRAPI_LIVRES[t]))
     msg+=" Para os preços da B3, cole a chave de API gratuita em \u22ef > Cotações automáticas\u2026";
+  if(!S.fhKey&&S.portfolios.some(p=>isDeAtivos(p)&&p.assets.some(simboloEUA)))
+    msg+=" Para os EUA, a chave gratuita do Finnhub poupa a cota da Alpha Vantage (\u22ef > Cotações automáticas\u2026).";
   if(!S.avKey&&codigosAV().length)
     msg+=" Para o exterior, cole a chave gratuita da Alpha Vantage em \u22ef > Cotações automáticas\u2026";
   const faltam=[].concat(b3&&!b3.tokenRecusado?Object.keys(b3.faltando):[],
-                         av?Object.keys(av.faltando).map(curto):[]);
+                         av?Object.keys(av.faltando).map(curto):[],
+                         fh&&!fh.chaveRecusada?Object.keys(fh.faltando):[]);
   if(faltam.length)msg+=" Sem retorno para: "+faltam.join(", ")+".";
   if(avPulados)msg+=" "+avPulados+(avPulados===1?" ativo do exterior já tinha":" ativos do exterior já tinham")+
     " vindo hoje e não gastaram cota.";
+  if(fh&&fh.semCota.length)msg+=" O Finnhub pediu uma pausa antes de: "+fh.semCota.join(", ")+
+    " (tente de novo em um minuto).";
   if(av&&av.semCota.length)msg+=" A cota diária da Alpha Vantage acabou antes de: "+
     av.semCota.map(curto).join(", ")+" (amanhã renova).";
   if(precos)flashUndo(msg); else flash(msg);
@@ -3100,7 +3175,7 @@ function touch(){
   clearTimeout(saveTimer);
   saveTimer=setTimeout(save,700);
 }
-function snapshot(){return JSON.stringify({rate:S.rate,rateEUR:S.rateEUR||0,rateGBP:S.rateGBP||0,setup:S.setup||3,pricesAt:S.pricesAt||0,...(S.apiEm&&Object.keys(S.apiEm).length?{apiEm:S.apiEm}:{}),brapiToken:S.brapiToken||"",...(S.avKey?{avKey:S.avKey}:{}),activeId:S.activeId,portfolios:S.portfolios});}
+function snapshot(){return JSON.stringify({rate:S.rate,rateEUR:S.rateEUR||0,rateGBP:S.rateGBP||0,setup:S.setup||3,pricesAt:S.pricesAt||0,...(S.apiEm&&Object.keys(S.apiEm).length?{apiEm:S.apiEm}:{}),brapiToken:S.brapiToken||"",...(S.avKey?{avKey:S.avKey}:{}),...(S.fhKey?{fhKey:S.fhKey}:{}),activeId:S.activeId,portfolios:S.portfolios});}
 /* Dados salvos que não puderam ser lidos: antes que qualquer gravação os cubra,
    uma cópia intacta vai para outra chave. Se nem a cópia couber, o app para de
    gravar neste aparelho, para não apagar o original. */
@@ -3192,6 +3267,7 @@ function applyRaw(raw){
     if(o.apiEm&&typeof o.apiEm==="object")Object.keys(APIS).forEach(k=>{ if(+o.apiEm[k]>0)S.apiEm[k]=+o.apiEm[k]; });
     S.brapiToken=typeof o.brapiToken==="string"?o.brapiToken:"";
     S.avKey=typeof o.avKey==="string"?o.avKey:"";
+    S.fhKey=typeof o.fhKey==="string"?o.fhKey:"";
     S.portfolios=portfolios;
     migrate();
     S.activeId=S.portfolios.some(p=>p.id===o.activeId)?o.activeId:S.portfolios[0].id;
