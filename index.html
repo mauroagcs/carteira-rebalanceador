@@ -110,6 +110,11 @@
     padding:6px 8px;width:100%;min-width:0}
   .fill:focus{outline:2px solid var(--s1);outline-offset:-1px}
   .fill.num{text-align:right;font-variant-numeric:tabular-nums}
+  /* preço que veio de uma fonte automática: só o contorno muda de cor */
+  .fill.api{border-color:var(--apicor);box-shadow:inset 0 0 0 1px var(--apicor)}
+  .legapi{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 2px 0;font-size:12px;color:var(--muted)}
+  .legapi .it{display:inline-flex;align-items:center;gap:6px}
+  .legapi .cx{width:16px;height:11px;border-radius:3px;border:2px solid var(--apicor);flex:0 0 auto}
   /* moeda: cabe "U$" e uma setinha; a seta nativa do iOS ocupava metade da caixa */
   #tbl select.moeda{-webkit-appearance:none;appearance:none;width:52px;padding-right:16px;
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0h8L4 5z' fill='%23999'/%3E%3C/svg%3E");
@@ -402,6 +407,7 @@
       </table>
     </div>
     <!-- embaixo da lista: a linha nova aparece logo acima, perto do dedo -->
+    <p class="legapi" id="legapi" hidden></p>
     <button class="addbottom" id="addrow">+ Ativo</button>
   </div>
 
@@ -1258,6 +1264,9 @@ function newLink(refId,target){
   return {id:uid(),refId:refId||"",target:target||0};
 }
 const B3_CATS={"Ações BR":1,"FIIs":1,"ETFs BR":1};
+/* Fontes automáticas de preço. A caixa do preço ganha o contorno da cor da fonte;
+   uma segunda fonte (ETFs do exterior, por exemplo) entra aqui com outra cor. */
+const APIS={brapi:{nome:"brapi",cor:"var(--good)"}};
 const BRAPI_LIVRES={PETR4:1,VALE3:1,MGLU3:1,ITUB4:1};
 const isClasses=p=>p.kind==="classes";
 const isConsolidado=p=>p.kind==="consolidado";
@@ -1862,7 +1871,7 @@ function openQuotesDialog(){
       if(isClasses(p))return;
       p.assets.forEach(a=>{
         const tk=tickerOf(a.name);
-        if(tk&&map[tk]!==undefined){a.price=map[tk];hit++;found[tk]=1;}
+        if(tk&&map[tk]!==undefined){a.price=map[tk];delete a.api;hit++;found[tk]=1;}
       });
     });
     const miss=keys.filter(k=>!found[k]);
@@ -2074,12 +2083,18 @@ function renderTable(){
       cel.alvo=numCell(limpaNum(a.target*100),v=>{a.target=v/100;},"%",58);
       cel.qtd=numCell(limpaNum(a.qty),v=>{a.qty=v;},"",74);
       // sempre editável: a cotação só é buscada quando o usuário pede
-      cel.preco=numCell(limpaNum(a.price),v=>{a.price=v;S.pricesAt=Date.now();},"",98);
+      cel.preco=numCell(limpaNum(a.price),v=>{
+        a.price=v;S.pricesAt=Date.now();
+        if(a.api){delete a.api;ipreco.classList.remove("api");ipreco.style.removeProperty("--apicor");}
+      },"",98);
+      const ipreco=cel.preco.querySelector("input");
+      if(APIS[a.api]){ipreco.classList.add("api");ipreco.style.setProperty("--apicor",APIS[a.api].cor);
+        ipreco.title="Preço da "+APIS[a.api].nome+". Edite para usar o seu.";}
       const tdCur=el("td");
       const sel=document.createElement("select");sel.className="fill moeda";
       MOEDAS.forEach(m=>{const o=document.createElement("option");o.value=m[0];
         o.textContent=m[1];if(a.cur===m[0])o.selected=true;sel.appendChild(o);});
-      sel.onchange=e=>{a.cur=e.target.value;touch();refresh();};
+      sel.onchange=e=>{a.cur=e.target.value;delete a.api;touch();renderTable();refresh();};
       tdCur.appendChild(sel);cel.moeda=tdCur;
     }
     cel.alvo.querySelector("input").classList.add("alvo");   // caixa estreita no celular
@@ -2204,7 +2219,7 @@ function editName(a,disp){
     const novo=inp.value.trim();
     if(keep&&novo!==before){
       pushUndo();
-      a.name=novo;touch();
+      a.name=novo;delete a.api;touch();          // outro ativo: o preço já não é da fonte
       flashUndo("Nome alterado.");
     }
     selId=a.id;renderTable();refresh();
@@ -2368,6 +2383,23 @@ function quandoPrecos(){
   const dias=Math.round((dia(h)-dia(d))/86400000);
   return " \u00b7 preços "+(dias<=0?"de hoje":dias===1?"de ontem":
     "de "+String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0"));
+}
+/* "Contorno verde: brapi, 09/12 às 14:32" — uma linha por fonte usada nesta aba. */
+function renderLegApi(c){
+  const box=$("#legapi");
+  const usadas=c.consolidado||c.classes?[]:Object.keys(APIS).filter(k=>c.rows.some(r=>r.a.api===k));
+  box.hidden=!usadas.length;
+  box.innerHTML="";
+  usadas.forEach(k=>{
+    const it=el("span","it"), cx=el("span","cx");
+    it.style.setProperty("--apicor",APIS[k].cor);
+    it.appendChild(cx);
+    const t=S.apiEm&&S.apiEm[k], d=t?new Date(t):null;
+    const dois=n=>String(n).padStart(2,"0");
+    it.appendChild(el("span",null,"preço da "+APIS[k].nome+
+      (d?", "+dois(d.getDate())+"/"+dois(d.getMonth()+1)+" às "+dois(d.getHours())+":"+dois(d.getMinutes()):"")));
+    box.appendChild(it);
+  });
 }
 function renderSummary(){
   const c=compute();
@@ -2609,6 +2641,7 @@ function refresh(){
   renderSummary();renderAlerts();
   ajustarModo(c);
   renderCompras(c);
+  renderLegApi(c);
   if(c.consolidado){                 // tudo é calculado: redesenha e sai
     renderTable();
     donut("#donut-real",sliceData(c,r=>r.value),["Total",fmtCompacto(c,c.total)]);
@@ -2894,14 +2927,16 @@ async function buscarB3(lista){
   lista.forEach(t=>{ if(!achados[t])faltando[t]=1; });
   return {achados,faltando,tokenRecusado,semRede};
 }
-function aplicarPrecos(mapa){
+function aplicarPrecos(mapa,pedidos,api){
   let n=0;
   S.portfolios.forEach(p=>{ if(!isDeAtivos(p))return;
     p.assets.forEach(a=>{
+      if(!ehDaB3(a))return;
       const t=tickerOf(a.name);
-      if(t&&mapa[t]>0&&a.price!==mapa[t]){a.price=mapa[t];n++;}
-      else if(t&&mapa[t]>0)n++;
+      if(t&&mapa[t]>0){a.price=mapa[t];a.api=api;n++;}
+      else if(t&&pedidos.indexOf(t)>=0)delete a.api;   // não confirmado nesta busca
     }); });
+  if(n){ if(!S.apiEm)S.apiEm={}; S.apiEm[api]=Date.now(); }
   return n;
 }
 let buscando=false;
@@ -2918,7 +2953,7 @@ async function atualizarAutomatico(manual){
   if(lista.length){
     b3=await buscarB3(lista);
     if(Object.keys(b3.achados).length)pushUndo();      // preço buscado também se desfaz
-    precos=aplicarPrecos(b3.achados);
+    if(!b3.tokenRecusado)precos=aplicarPrecos(b3.achados,lista,"brapi");
     if(precos)S.pricesAt=Date.now();
     semRede=semRede&&b3.semRede;
   }
@@ -2957,7 +2992,7 @@ function touch(){
   clearTimeout(saveTimer);
   saveTimer=setTimeout(save,700);
 }
-function snapshot(){return JSON.stringify({rate:S.rate,rateEUR:S.rateEUR||0,rateGBP:S.rateGBP||0,setup:S.setup||3,pricesAt:S.pricesAt||0,brapiToken:S.brapiToken||"",activeId:S.activeId,portfolios:S.portfolios});}
+function snapshot(){return JSON.stringify({rate:S.rate,rateEUR:S.rateEUR||0,rateGBP:S.rateGBP||0,setup:S.setup||3,pricesAt:S.pricesAt||0,...(S.apiEm&&Object.keys(S.apiEm).length?{apiEm:S.apiEm}:{}),brapiToken:S.brapiToken||"",activeId:S.activeId,portfolios:S.portfolios});}
 /* Dados salvos que não puderam ser lidos: antes que qualquer gravação os cubra,
    uma cópia intacta vai para outra chave. Se nem a cópia couber, o app para de
    gravar neste aparelho, para não apagar o original. */
@@ -3035,7 +3070,9 @@ function applyRaw(raw){
           ? rows.map(l=>({id:l.id||uid(),refId:l.refId||"",target:+l.target||0}))
           : (rows.length?rows:[{}]).map(a=>({
               id:a.id||uid(),name:a.name||"",target:+a.target||0,qty:+a.qty||0,
-              price:+a.price||0,cur:["USD","EUR","GBP"].indexOf(a.cur)>=0?a.cur:"BRL"}))
+              price:+a.price||0,cur:["USD","EUR","GBP"].indexOf(a.cur)>=0?a.cur:"BRL",
+              // opcional: de onde veio o preço; ausente = digitado à mão (formato antigo também)
+              ...(APIS[a.api]?{api:a.api}:{})}))
       };
     });
     S.rate=typeof o.rate==="number"?o.rate:5.4;
@@ -3043,6 +3080,8 @@ function applyRaw(raw){
     S.rateGBP=+o.rateGBP||0;
     S.setup=+o.setup||0;
     S.pricesAt=+o.pricesAt||0;
+    S.apiEm={};                                      // quando cada fonte respondeu pela última vez
+    if(o.apiEm&&typeof o.apiEm==="object")Object.keys(APIS).forEach(k=>{ if(+o.apiEm[k]>0)S.apiEm[k]=+o.apiEm[k]; });
     S.brapiToken=typeof o.brapiToken==="string"?o.brapiToken:"";
     S.portfolios=portfolios;
     migrate();

@@ -46,6 +46,10 @@ Estado em `S`, serializado por `snapshot()` e lido por `applyRaw()`.
 - `S.brapiToken` — token da API de cotações. **Nunca commitar.** Fica só no
   `localStorage` do aparelho e vai na requisição por cabeçalho, nunca na URL.
 - `S.setup` — versão da migração. `migrate()` só roda se for menor que o esperado.
+- `a.api` (opcional, no ativo) — fonte do preço (`"brapi"`); ausente = digitado à
+  mão. `S.apiEm` (opcional) — quando cada fonte respondeu por último. Os dois só
+  entram no `snapshot()` quando existem, então dados sem eles voltam idênticos.
+  Fontes válidas ficam em `APIS`; valor desconhecido é descartado na leitura.
 
 **Regra inviolável:** os dados do usuário vivem no aparelho dele. Qualquer mudança
 no formato precisa de migração em `applyRaw()`/`migrate()` que preserve o que já
@@ -128,6 +132,12 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
   velha como nova. O registro também vale em `localhost`, para os testes.
 - **Preço sempre editável, mesmo com cotação da brapi.** Antes travava com ponto
   verde; com a busca só no botão, travar atrapalhava. A busca entra no *Desfazer*.
+- **Preço de fonte automática = só o contorno colorido** (verde para a brapi; uma
+  segunda fonte entra em `APIS` com outra cor, azul). Uma legenda no fim da tabela
+  (`#legapi`) diz a fonte e a hora. Uma versão com data embaixo de cada preço foi
+  recusada pelo usuário: poluía e fazia a caixa subir. Digitar o preço, colar
+  lista, trocar o nome ou a moeda tiram o contorno; ativo pedido que não voltou
+  na busca também perde, para todos os verdes terem a hora da legenda.
 - **Campos numéricos são regravados só sem foco** (`preencherCampo()`), e
   formatados no jeito brasileiro ao sair (`fmtCampo()`, "1.500,5"). Regravar a cada
   tecla engolia a vírgula do euro e da libra.
@@ -213,7 +223,8 @@ Rode `python3 tools/verificar.py`. Só publique com "Tudo certo" (código 0);
   compras fecha no aporte, roscas e distância do alvo no formato certo, campos
   com milhar, euro aceita vírgula e o aviso flutuante desfaz; cotações da B3 só no
   botão, chave no cabeçalho, um por vez quando o plano recusa lote (brapi
-  simulada), e a barra com ↻ Preços não quebra linha no iPhone.
+  simulada), contorno verde e legenda da fonte, e a barra com ↻ Preços não
+  quebra linha no iPhone.
 
 Ao mudar o formato dos dados, acrescente o formato anterior como caso em
 `tools/teste_navegador.js` antes de mexer em `applyRaw()`/`migrate()`.

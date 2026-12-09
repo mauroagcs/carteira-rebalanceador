@@ -46,6 +46,17 @@ const ESTADO_ATUAL = {
   ]
 };
 
+// Formato atual com a fonte do preço: ativos com api:"brapi" e a data em apiEm.
+// (ESTADO_ATUAL, sem esses campos, continua valendo: é o formato de antes deles.)
+const ESTADO_COM_API = (() => {
+  const e = JSON.parse(JSON.stringify(ESTADO_ATUAL));
+  const o = {};
+  Object.keys(e).forEach(k => { if (k === "brapiToken") o.apiEm = { brapi: 1733600000000 }; o[k] = e[k]; });
+  o.portfolios[2].assets[0].api = "brapi";
+  o.portfolios[2].assets[1].api = "brapi";
+  return o;
+})();
+
 // Formato antigo: sem setup, sem kind, sem moeda, sem Classes nem Consolidado.
 const ESTADO_ANTIGO = {
   rate: 5.1, activeId: "v1",
@@ -370,6 +381,20 @@ async function testeCotacoes(browser, plano) {
       if (r.precos.join() !== "10.87,20.31,51.2") prob.push("token recusado mexeu nos preços");
     } else {
       if (r.precos.join() !== "11.11,22.22,55.55") prob.push("preços não vieram: " + r.precos);
+      const marca = await pg.evaluate(() => ({
+        contornos: document.querySelectorAll("#tbody input.api").length,
+        legenda: $("#legapi").hidden ? "" : $("#legapi").textContent,
+        salvo: JSON.parse(snapshot()) }));
+      if (marca.contornos !== 3) prob.push("contorno verde em " + marca.contornos + " preço(s), esperado 3");
+      if (!/preço da brapi, \d\d\/\d\d às \d\d:\d\d/.test(marca.legenda)) prob.push("legenda: '" + marca.legenda + "'");
+      if (!marca.salvo.apiEm || !(marca.salvo.apiEm.brapi > 0) ||
+          marca.salvo.portfolios[2].assets.some(a => a.api !== "brapi")) prob.push("fonte do preço não foi salva");
+      // digitar um preço tira o contorno só daquele ativo
+      const ip = pg.locator("#tbody tr:nth-child(1) input.api");
+      await ip.fill("12,5");
+      const depois = await pg.evaluate(() => ({ n: document.querySelectorAll("#tbody input.api").length,
+        api: S.portfolios[2].assets[0].api, preco: S.portfolios[2].assets[0].price }));
+      if (depois.n !== 2 || depois.api || depois.preco !== 12.5) prob.push("preço digitado manteve o contorno: " + JSON.stringify(depois));
       if (r.travados) prob.push("preço ficou travado");
       if (r.editaveis < 9) prob.push("campos de preço não editáveis");
       const lotes = pedidos.filter(p => p.tks.length > 1).length;
@@ -377,11 +402,12 @@ async function testeCotacoes(browser, plano) {
       await pg.click("#buscarprecos"); await pg.waitForTimeout(800);
       const lotes2 = pedidos.filter(p => p.tks.length > 1).length;
       if (lotes !== 1 || lotes2 !== 1) prob.push("lote tentado " + lotes2 + " vez(es); devia ser 1");
-      // desfazer volta os preços de antes da busca
+      // desfazer volta os preços (e as marcas) de antes da busca
       await pg.evaluate(() => { S.portfolios[2].assets[0].price = 99; });
       await pg.evaluate(() => doUndo());
       const desfeito = await pg.evaluate(() => S.portfolios[2].assets.map(a => a.price).join());
-      if (desfeito !== "11.11,22.22,55.55") prob.push("desfazer a busca deu " + desfeito);
+      // antes da segunda busca, o primeiro preço tinha sido digitado (12,5)
+      if (desfeito !== "12.5,22.22,55.55") prob.push("desfazer a busca deu " + desfeito);
     }
     await pg.evaluate(() => { S.activeId = "cls"; renderAll(); });
     if (!(await pg.evaluate(() => $("#buscarprecos").hidden))) prob.push("botão aparece na aba de classes");
@@ -409,16 +435,15 @@ async function testeCotacoes(browser, plano) {
       await ctx.close();
     }
 
-    // 2. Dados no formato atual sobrevivem à abertura intactos.
-    {
-      const { ctx, pg, erros } = await abrir(browser, ESTADO_ATUAL);
+    // 2. Dados no formato atual (e no de antes da fonte do preço) sobrevivem intactos.
+    for (const [rotulo, estado] of [["formato atual", ESTADO_COM_API], ["formato sem a fonte do preço", ESTADO_ATUAL]]) {
+      const { ctx, pg, erros } = await abrir(browser, estado);
       const vivo = await estadoVivo(pg);
-      const esperadoVivo = Object.assign({}, ESTADO_ATUAL);
-      if (erros.length) falhou("abre com dados do formato atual", erros.join("\n        "));
-      else if (!igual(vivo, esperadoVivo)) {
-        const p = diffAtivos(ESTADO_ATUAL, vivo);
-        falhou("dados do formato atual preservados", p.length ? p.join("; ") : "estado lido difere do salvo");
-      } else ok("dados do formato atual lidos sem nenhuma alteração");
+      if (erros.length) falhou("abre com dados do " + rotulo, erros.join("\n        "));
+      else if (!igual(vivo, estado)) {
+        const p = diffAtivos(estado, vivo);
+        falhou("dados do " + rotulo + " preservados", p.length ? p.join("; ") : "estado lido difere do salvo");
+      } else ok("dados do " + rotulo + " lidos sem nenhuma alteração");
       await ctx.close();
     }
 
@@ -441,7 +466,7 @@ async function testeCotacoes(browser, plano) {
 
     // 4. Backup: exportar e importar devolve exatamente o mesmo estado.
     {
-      const { ctx, pg } = await abrir(browser, ESTADO_ATUAL);
+      const { ctx, pg } = await abrir(browser, ESTADO_COM_API);
       const r = await pg.evaluate(() => {
         const antes = snapshot();
         const backup = JSON.parse(dadosParaBackup());
