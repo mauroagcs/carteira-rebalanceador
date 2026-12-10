@@ -525,7 +525,7 @@
       só aparecem no topo quando existe algum ativo naquela moeda. Os percentuais e a divisão do aporte
       são sempre calculados em reais, usando as cotações que você informa.</p>
       <p>Os ETFs irlandeses (UCITS) da lista são a prateleira da Avenue, extraída da lista oficial deles:
-      negociados na bolsa de Londres e liquidados em dólar, por isso entram como US$. Também incluí os
+      negociados na bolsa de Londres e liquidados em dólar, por isso entram como U$. Também incluí os
       códigos nativos da Xetra, marcados como "ETF irlandês (Xetra)", para quem compra por outras
       corretoras — esses entram em euro.</p>
       <p>Atenção: o mesmo fundo tem código diferente em cada bolsa, e a moeda muda junto. O iShares Core
@@ -1346,17 +1346,17 @@ function parseNum(v){
   else if(/^[+-]?[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,""); // 1.500 (0.500 fica 0,5)
   const n=parseFloat(s);return isFinite(n)?n:0;
 }
-const SIMBOLO={BRL:"R$",USD:"US$",EUR:"\u20ac",GBP:"\u00a3"};
+const SIMBOLO={BRL:"R$",USD:"U$",EUR:"\u20ac",GBP:"\u00a3"};
 const fmtCur=(v,cur)=>SIMBOLO[cur||"BRL"]+" "+
   v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const fmtBRL=v=>"R$ "+v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
-const fmtUSD=v=>"US$ "+v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtUSD=v=>"U$ "+v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2});
 const fmtPct=v=>(v*100).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%";
 const fmtPP=v=>(v>=0?"+":"−")+(Math.abs(v)*100).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+" p.p.";
 const fmtQty=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:0,maximumFractionDigits:6});
 
 /* ---------- cálculo (as mesmas fórmulas da planilha) ---------- */
-// rótulo curto, só nas caixas de escolha; os valores continuam "US$ 1.234,56" (SIMBOLO)
+// dólar é "U$" em todo o app, nas caixas e nos valores (pedido do usuário)
 const MOEDAS=[["BRL","R$"],["USD","U$"],["EUR","\u20ac"],["GBP","\u00a3"]];
 function rateOf(cur){
   if(cur==="USD")return +S.rate||0;
@@ -2560,7 +2560,7 @@ function renderAlerts(){
 }
 
 /* ---------- donut ---------- */
-/* "R$ 152,3 mil", "US$ 1,2 mi": cabe no centro da rosca. */
+/* "R$ 152,3 mil", "U$ 1,2 mi": cabe no centro da rosca. */
 function fmtCompacto(c,v){
   return SIMBOLO[c.disp||"BRL"]+" "+emDisp(c,v).toLocaleString("pt-BR",{notation:"compact",maximumFractionDigits:1});
 }

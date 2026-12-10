@@ -92,9 +92,9 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
   fixos ficam deslocados.
 - **Campos com 16 px em telas de toque.** Abaixo disso o Safari dá zoom ao focar.
 - **Caixa da moeda estreita, com "U$"** (`select.moeda`, 60 px no toque): a seta
-  nativa do iOS foi trocada por uma setinha desenhada, e o rótulo curto (`MOEDAS`)
-  só vale nas caixas de escolha; os valores seguem "US$" (`SIMBOLO`). Pedido do
-  usuário: a caixa era bem mais larga do que precisava.
+  nativa do iOS foi trocada por uma setinha desenhada. Pedido do usuário: a caixa
+  era bem mais larga do que precisava. **Dólar é "U$" em todo o app** (`MOEDAS`,
+  `SIMBOLO`, `fmtUSD`), nas caixas e nos valores: também pedido dele.
 - **`limpaNum()` na exibição de números.** 0,07 × 100 dá 7.000000000000001.
 - **Durante o arraste, move-se o nó no DOM; não se redesenha a lista.** Recriar os
   elementos cancela o toque no meio do gesto.
