@@ -112,6 +112,18 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
   usuário é um 16e) o nome tem ~252 px e a caixa do alvo 58 px (classe `alvo`,
   sem o mínimo de 76 px dos outros números), com o alvo encostado na borda.
   Ao editar, o nome abre largo.
+- **Código em cima, nome inteiro embaixo** (`partesNome()`/`preencherNome()`, classe
+  `nomeduplo`): o código em negrito e, embaixo, o nome em 13 px cinza, quebrando em
+  até duas linhas. Só o código digitado ("CSPX") busca o nome na lista; sem código
+  (Tesouro, CDB) fica numa linha só. Vale também no Consolidado. Pedido do usuário:
+  só com o código ele não sabia que ETF era cada um. Recusadas: nome que desliza
+  para o lado (briga com a rolagem da tabela e com segurar para arrastar), código
+  em etiqueta colorida (azul/verde/violeta já indicam a fonte do preço) e cortar com
+  "…" (dos 266 ETFs irlandeses, 118 passam de uma linha, e o corte levava "Acc",
+  "Hedged"). Ao editar, a linha mantém a altura (`minHeight` no campo).
+- **Durante o arraste a página não rola** (`semRolar`, `touchmove` não passivo só
+  enquanto há arraste). Com as linhas mais altas, um primeiro movimento longo do
+  dedo virava rolagem e o sistema cancelava o gesto.
 - **`alert`, `confirm` e `prompt` não funcionam** dentro do artifact. Diálogos são
   construídos na página. Excluir linha ou carteira é imediato, com *Desfazer* na
   linha de status; o que não tem desfazer (apagar a cópia de dados ilegíveis) usa
@@ -248,7 +260,8 @@ Rode `python3 tools/verificar.py`. Só publique com "Tudo certo" (código 0);
   brasileiro; importação malformada não altera nada; dados ilegíveis viram cópia;
   colunas alinhadas aos cabeçalhos nas três abas; gestos de toque num iPhone
   emulado (segurar e soltar abre o menu; arrastar, tocar e rolar seguem iguais);
-  o Alvo % cabe sem rolar em três tamanhos de iPhone, mesmo com nome longo; e, servido em
+  o Alvo % cabe sem rolar em três tamanhos de iPhone, mesmo com nome longo, com
+  código em cima e nome inteiro embaixo, e a linha não muda de altura ao editar; e, servido em
   localhost, o service worker não entrega cotação velha sem internet; a lista de
   compras fecha no aporte, roscas e distância do alvo no formato certo, campos
   com milhar, euro aceita vírgula e o aviso flutuante desfaz; cotações da B3 só no

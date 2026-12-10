@@ -163,6 +163,14 @@
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   .namedisp:hover{border-color:var(--input-ring);background:var(--input-bg)}
   .namedisp.empty{color:var(--muted);font-style:italic}
+  /* código em cima, nome inteiro embaixo (até duas linhas): só o código não dizia o que
+     era cada ETF, e cortar com "…" sumia com o que diferencia um fundo do outro ("Acc") */
+  .nomeduplo{white-space:normal}
+  .namedisp.nomeduplo{padding-top:4px;padding-bottom:4px}
+  .nomeduplo .cod{display:block;font-weight:650;line-height:1.2;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nomeduplo .sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+    font-size:13px;line-height:1.3;color:var(--muted);font-weight:400;overflow-wrap:anywhere}
   tr.sel td{background:color-mix(in srgb,var(--s1) 10%,transparent)}
   .rowsel{display:flex;align-items:center;gap:6px;background:var(--surface);
     border:1px solid var(--ring);border-radius:10px;padding:4px 6px 4px 11px;max-width:260px;
@@ -1978,11 +1986,15 @@ function startDrag(id,ev,porToque){
   document.body.style.userSelect="none";
   document.body.style.touchAction="none";
   document.addEventListener("pointermove",onDragMove,{passive:false});
+  document.addEventListener("touchmove",semRolar,{passive:false});
   document.addEventListener("pointerup",endDrag);
   document.addEventListener("pointercancel",endDrag);
   paintDrag();
   if(navigator.vibrate){try{navigator.vibrate(12);}catch(e){}}
 }
+/* Durante o arraste a página não rola: sem isso, um primeiro movimento mais longo do
+   dedo virava rolagem, o sistema cancelava o gesto e a linha não saía do lugar. */
+function semRolar(e){ if(drag&&e.cancelable)e.preventDefault(); }
 function currentIndex(){
   return active().assets.findIndex(a=>a.id===drag.id);
 }
@@ -2027,6 +2039,7 @@ function endDrag(e){
   document.body.style.userSelect="";
   document.body.style.touchAction="";
   document.removeEventListener("pointermove",onDragMove);
+  document.removeEventListener("touchmove",semRolar);
   document.removeEventListener("pointerup",endDrag);
   document.removeEventListener("pointercancel",endDrag);
   renderAll();
@@ -2056,8 +2069,10 @@ function renderTable(){
       box.style.display="flex";box.style.alignItems="center";box.style.width="100%";
       const chip=el("span","chip");
       chip.style.background=order.colorOf(r.a.id);
-      const nm=el("span",null,r.a.name);
+      const nm=el("div");
+      nm.style.flex="1 1 auto";nm.style.minWidth="0";
       nm.style.overflow="hidden";nm.style.textOverflow="ellipsis";nm.style.whiteSpace="nowrap";
+      preencherNome(nm,r.a.name);
       box.appendChild(chip);box.appendChild(nm);
       tdN.appendChild(box);cel.nome=tdN;
       cel.onde=el("td","l",r.origens.join(", "));
@@ -2149,8 +2164,32 @@ function renderTable(){
   tf.appendChild(tr);
 }
 
+/* "VWRA — Vanguard FTSE All-World" -> {cod:"VWRA", nome:"Vanguard FTSE All-World"};
+   só o código ("CSPX") -> o nome vem da lista. Sem código (Tesouro, CDB...) -> null. */
+let NOME_POR_CODIGO=null;
+function partesNome(name){
+  const s=(name||"").trim(), tk=tickerOf(s);
+  if(!tk)return null;
+  let nome=s.slice(tk.length).replace(/^\s*[\u2014\u2013\-]?\s*/,"");
+  if(!nome){
+    if(!NOME_POR_CODIGO){NOME_POR_CODIGO={};
+      TICKERS.forEach(t=>{NOME_POR_CODIGO[t.t.toUpperCase()]=t.n;});}
+    nome=NOME_POR_CODIGO[tk]||"";
+  }
+  return {cod:s.slice(0,tk.length),nome};
+}
+function preencherNome(box,name){
+  const p=partesNome(name);
+  if(!p){box.textContent=name;return;}
+  box.classList.add("nomeduplo");
+  box.style.whiteSpace="";              // no Consolidado a caixa vinha com "nowrap"
+  box.textContent="";
+  box.appendChild(el("span","cod",p.cod));
+  if(p.nome)box.appendChild(el("span","sub",p.nome));
+}
 function nameField(a){
-  const disp=el("div","namedisp"+(a.name?"":" empty"),a.name||"toque para nomear");
+  const disp=el("div","namedisp"+(a.name?"":" empty"),a.name?"":"toque para nomear");
+  if(a.name)preencherNome(disp,a.name);
   disp.title="Toque para editar \u00b7 segure para arrastar";
   let dn=null;
   disp.addEventListener("pointerdown",e=>{dn={x:e.clientX,y:e.clientY};});
@@ -2312,6 +2351,7 @@ function editName(a,disp){
     b.addEventListener("click",()=>finish(keep));       // mouse e teclado
   });
   holder.appendChild(inp);holder.appendChild(ok);holder.appendChild(no);
+  holder.style.minHeight=disp.offsetHeight+"px";   // a linha não encolhe ao abrir a edição
   const tbl=$("#tbl");
   if(tbl)tbl.classList.add("editing");
   disp.replaceWith(holder);

@@ -850,6 +850,7 @@ async function testeFinnhub(browser) {
         await pg.route(/^https?:/, r => r.abort());
         const longo = JSON.parse(JSON.stringify(ESTADO_ATUAL));
         longo.portfolios[2].assets[0].name = "SAUD3 — Bradsaúde (ex-Odontoprev) participações e outros";
+        longo.portfolios[2].assets[1].name = "VECU";             // só o código: o nome vem da lista
         await pg.addInitScript(s => localStorage.setItem("carteira_state", s), JSON.stringify(longo));
         await pg.goto(URL_APP); await pg.waitForTimeout(500);
         larguras.push(await pg.evaluate(nome => {
@@ -857,20 +858,38 @@ async function testeFinnhub(browser) {
           const th = [...document.querySelectorAll("#headrow th")].find(t => t.textContent === "Alvo %");
           selId = active().assets[0].id; paintSel();            // barra com a linha selecionada
           const tb = document.querySelector(".toolbar"), bt = $("#buscarprecos");
-          return { nome, sobra: Math.round(box.right - th.getBoundingClientRect().right),
-                   barra: tb.scrollWidth <= tb.clientWidth && bt.offsetHeight <= 40 && !bt.hidden,
-                   moeda: Math.round(document.querySelector("#tbl select.moeda").getBoundingClientRect().width) };
+          // tudo medido antes de abrir a edição (que alarga a coluna do nome de propósito)
+          const sobra = Math.round(box.right - th.getBoundingClientRect().right);
+          const barra = tb.scrollWidth <= tb.clientWidth && bt.offsetHeight <= 40 && !bt.hidden;
+          const moeda = Math.round(document.querySelector("#tbl select.moeda").getBoundingClientRect().width);
+          // código em cima, nome inteiro embaixo; editar não muda a altura da linha
+          const linha = i => document.querySelectorAll("#tbody tr")[i];
+          const partes = i => [...linha(i).querySelectorAll(".namedisp span")].map(x => x.textContent);
+          const sub = linha(1).querySelector(".sub");
+          const pa = partes(0), pb = partes(1), pc = partes(2);
+          const h0 = linha(1).getBoundingClientRect().height;
+          editName(active().assets[1], linha(1).querySelector(".namedisp"));
+          const h1 = linha(1).getBoundingClientRect().height;
+          const nomes = { a: pa, b: pb, c: pc, tes: partesNome("Tesouro IPCA+ 2035"),
+            inteiro: !!sub && sub.scrollHeight <= sub.clientHeight + 1, alturas: [Math.round(h0), Math.round(h1)] };
+          return { nome, nomes, sobra, barra, moeda };
         }, d));
         await ctx.close();
       }
       const fora = larguras.filter(l => l.sobra < 0);
       const barra = larguras.filter(l => !l.barra);
       const moeda = larguras.filter(l => !(l.moeda > 0 && l.moeda <= 64));
+      const nomeRuim = larguras.filter(l => { const n = l.nomes;
+        return n.a.join("|") !== "SAUD3|Bradsaúde (ex-Odontoprev) participações e outros" ||
+               n.b.join("|") !== "VECU|Vanguard EUR Corporate Bond Hedged" || n.c.join("|") !== "WEGE3|WEG" ||
+               n.tes !== null || !n.inteiro || Math.abs(n.alturas[0] - n.alturas[1]) > 1; });
       if (!larguras.length) falhou("largura no iPhone", "nenhum aparelho de teste disponível");
       else if (fora.length) falhou("largura no iPhone", fora.map(l => l.nome + ": falta " + (-l.sobra) + " px").join("; "));
       else if (barra.length) falhou("barra da tabela no iPhone", "quebra ou transborda em " + barra.map(l => l.nome).join(", "));
       else if (moeda.length) falhou("caixa da moeda no iPhone", moeda.map(l => l.nome + ": " + l.moeda + " px").join("; "));
-      else ok("no iPhone (" + larguras.map(l => l.nome).join(", ") + "), o Alvo % cabe sem rolar, mesmo com nome longo, e a barra com ↻ Preços não quebra");
+      else if (nomeRuim.length) falhou("código e nome no iPhone", nomeRuim.map(l => l.nome + ": " + JSON.stringify(l.nomes)).join("; "));
+      else ok("no iPhone (" + larguras.map(l => l.nome).join(", ") + "), o Alvo % cabe sem rolar, mesmo com nome longo, e a barra com ↻ Preços não quebra; " +
+              "código em cima e nome inteiro embaixo (da lista, se só o código), e editar não muda a altura da linha");
     }
 
     // 15. Service worker: sem internet, não devolve cotação antiga como nova.
