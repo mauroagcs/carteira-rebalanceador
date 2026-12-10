@@ -127,7 +127,10 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
 - **Olhinho (`#olho`) esconde o que revela quanto o usuário tem**: valores (via
   `fmtD`, `fmtSec`, `fmtCompacto`), quantidades, quantidade a comprar e o aporte.
   Preço, câmbio e porcentagens ficam à vista (pedido do usuário). Campos de
-  quantidade e aporte usam a classe `sigilo` (pontinhos até receberem o foco).
+  quantidade e aporte passam por `veuNoCampo()`: um "••••" fixo por cima do
+  número, que fica transparente, até o campo receber o foco. Não use
+  `-webkit-text-security`: ele põe um ponto por dígito e entrega o tamanho do valor
+  (o usuário notou; bancos e corretoras usam máscara de tamanho fixo).
   A escolha é preferência do aparelho (`localStorage` "cart_oculto", como o tema),
   **fora do `snapshot()`**: não muda o formato dos dados nem o backup.
 - **`alert`, `confirm` e `prompt` não funcionam** dentro do artifact. Diálogos são

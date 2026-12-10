@@ -845,9 +845,13 @@ async function testeFinnhub(browser) {
       const { ctx, pg, erros } = await abrir(browser, ESTADO_ATUAL);
       const prob = [];
       const ler = () => pg.evaluate(() => {
-        const tds = [...document.querySelectorAll("#tbody td, #tfoot td, #sumTotal, #sumSub, #sumAfter")].map(t => t.textContent);
+        const tds = [...document.querySelectorAll("#tbody td, #tfoot td, #sumTotal, #sumSub, #sumAfter")].map(t => {
+          const c = t.cloneNode(true); c.querySelectorAll(".veuc").forEach(v => v.remove()); return c.textContent; });
         const qtd = document.querySelector("#tbody input.sigilo"), preco = [...document.querySelectorAll("#tbody input.num")].find(i => !i.classList.contains("sigilo") && !i.classList.contains("alvo"));
-        const sec = i => getComputedStyle(i).getPropertyValue("-webkit-text-security");
+        // escondido = número invisível e "••••" fixo por cima (nunca um ponto por dígito)
+        const sec = i => { const v = i.parentNode.querySelector(".veuc");
+          return v && getComputedStyle(v).display !== "none" && v.textContent === "\u2022\u2022\u2022\u2022" &&
+                 getComputedStyle(i).webkitTextFillColor === "rgba(0, 0, 0, 0)" ? "disc" : "visivel"; };
         return { dinheiro: tds.filter(t => /(R\$|U\$|€|£)\s*\d/.test(t)).length, veu: tds.filter(t => /\u2022/.test(t)).length,
           pct: tds.filter(t => /\d,\d%/.test(t)).length, qtd: qtd && sec(qtd), aporte: sec($("#contrib")),
           preco: preco && sec(preco), precoValor: preco && preco.value, dolar: $("#rate").value,

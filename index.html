@@ -68,9 +68,17 @@
   header h1{flex:1 1 auto}
   .olho{display:flex;align-items:center;justify-content:center;width:36px;height:30px;padding:0}
   .olho svg{width:21px;height:21px}
-  /* valores ocultos: quantidade e aporte viram pontinhos até receberem o foco;
-     preço, câmbio e porcentagens continuam à vista */
-  html.oculto input.sigilo:not(:focus){-webkit-text-security:disc}
+  /* valores ocultos: quantidade e aporte mostram "••••" fixo por cima do número (que
+     fica invisível) até receberem o foco. Pontinho por dígito entregava o tamanho do
+     valor. Preço, câmbio e porcentagens continuam à vista. */
+  .campoveu{position:relative;display:inline-block;vertical-align:middle}
+  .sum-field .campoveu{display:block}
+  .campoveu .veuc{display:none;position:absolute;inset:0;align-items:center;justify-content:flex-end;
+    padding:0 9px;pointer-events:none;color:var(--ink);font-size:13px;letter-spacing:.06em}
+  .sum-field.wide .campoveu .veuc{font-size:19px;font-weight:600;padding-right:12.5px}
+  html.oculto .campoveu input:not(:focus){color:transparent;-webkit-text-fill-color:transparent}
+  html.oculto .campoveu input:not(:focus)::placeholder{color:transparent;-webkit-text-fill-color:transparent}
+  html.oculto .campoveu input:not(:focus)+.veuc{display:flex}
 
   /* resumo */
   .summary{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end}
@@ -312,6 +320,7 @@
     input,select,textarea,.fill{font-size:16px}
     .namedisp{font-size:16px}
     .sum-field.slim .fill{font-size:16px}
+    .campoveu .veuc{font-size:16px}
     .modal textarea{font-size:16px}
     #tbl input.num{min-width:76px}
     #tbl select.fill:not(.moeda){min-width:86px}
@@ -385,7 +394,7 @@
         <label class="k" for="contrib">Aporte do mês</label>
         <select id="contribCur" class="minisel" title="Moeda desta carteira"></select>
       </div>
-      <input id="contrib" class="fill num sigilo" inputmode="decimal" placeholder="0">
+      <input id="contrib" class="fill num" inputmode="decimal" placeholder="0">
       <div class="n" id="sumAfter">—</div>
     </div>
     <div class="sum-field slim" id="fieldUSD">
@@ -2147,7 +2156,7 @@ function renderTable(){
       });
       cel.alvo=numCell(limpaNum(a.target*100),v=>{a.target=v/100;},"%",58);
       cel.qtd=numCell(limpaNum(a.qty),v=>{a.qty=v;},"",74);
-      cel.qtd.querySelector("input").classList.add("sigilo");
+      veuNoCampo(cel.qtd.querySelector("input"));
       // sempre editável: a cotação só é buscada quando o usuário pede
       cel.preco=numCell(limpaNum(a.price),v=>{
         a.price=v;S.pricesAt=Date.now();
@@ -2872,6 +2881,16 @@ if(window.visualViewport){
 
 const OLHO_ABERTO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const OLHO_FECHADO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.6A10.8 10.8 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a17 17 0 0 1-3.1 3.8M6.6 6.6C3.7 8.4 2 12 2 12s3.6 6.5 10 6.5c1.9 0 3.5-.5 4.9-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+/* Põe "••••" por cima do campo; o número fica lá, invisível, e aparece ao tocar. */
+function veuNoCampo(inp){
+  if(!inp||inp.parentNode.classList.contains("campoveu"))return;
+  inp.classList.add("sigilo");
+  const w=el("span","campoveu");
+  inp.parentNode.insertBefore(w,inp);
+  w.appendChild(inp);
+  w.appendChild(el("span","veuc",VEU));
+}
+veuNoCampo($("#contrib"));
 function pintarOlho(){
   document.documentElement.classList.toggle("oculto",oculto);
   const b=$("#olho");
