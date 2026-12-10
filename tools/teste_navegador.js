@@ -840,6 +840,40 @@ async function testeFinnhub(browser) {
     // 13. Toque no iPhone: segurar o nome abre o menu; arrastar, tocar e rolar seguem iguais.
     await testeToque(browser);
 
+    // Olhinho: esconde valores e quantidades, mantém preço, câmbio e porcentagens.
+    {
+      const { ctx, pg, erros } = await abrir(browser, ESTADO_ATUAL);
+      const prob = [];
+      const ler = () => pg.evaluate(() => {
+        const tds = [...document.querySelectorAll("#tbody td, #tfoot td, #sumTotal, #sumSub, #sumAfter")].map(t => t.textContent);
+        const qtd = document.querySelector("#tbody input.sigilo"), preco = [...document.querySelectorAll("#tbody input.num")].find(i => !i.classList.contains("sigilo") && !i.classList.contains("alvo"));
+        const sec = i => getComputedStyle(i).getPropertyValue("-webkit-text-security");
+        return { dinheiro: tds.filter(t => /(R\$|U\$|€|£)\s*\d/.test(t)).length, veu: tds.filter(t => /\u2022/.test(t)).length,
+          pct: tds.filter(t => /\d,\d%/.test(t)).length, qtd: qtd && sec(qtd), aporte: sec($("#contrib")),
+          preco: preco && sec(preco), precoValor: preco && preco.value, dolar: $("#rate").value,
+          classe: document.documentElement.classList.contains("oculto"), salvo: Object.keys(JSON.parse(snapshot())).join() };
+      });
+      const antes = await ler();
+      await pg.click("#olho"); await pg.waitForTimeout(150);
+      const oculto = await ler();
+      await pg.reload(); await pg.waitForTimeout(900);
+      const depois = await ler();
+      await pg.click("#olho"); await pg.waitForTimeout(150);
+      const volta = await ler();
+      if (!(antes.dinheiro > 3 && !antes.veu)) prob.push("antes de ocultar: " + JSON.stringify(antes));
+      if (oculto.dinheiro || oculto.veu < 3) prob.push("valor à vista com o olho fechado: " + JSON.stringify(oculto));
+      if (oculto.pct < 3) prob.push("porcentagens sumiram: " + oculto.pct);
+      if (oculto.qtd !== "disc" || oculto.aporte !== "disc") prob.push("quantidade/aporte não mascarados: " + oculto.qtd + "/" + oculto.aporte);
+      if (oculto.preco === "disc" || oculto.precoValor !== antes.precoValor || oculto.dolar !== antes.dolar) prob.push("preço ou dólar foram escondidos");
+      if (!depois.classe || depois.dinheiro) prob.push("preferência não ficou ao reabrir");
+      if (volta.classe || volta.dinheiro !== antes.dinheiro || volta.qtd === "disc") prob.push("reabrir o olho não mostrou tudo de volta");
+      if (oculto.salvo !== antes.salvo) prob.push("ocultar mexeu nos dados salvos: " + oculto.salvo);
+      prob.push(...erros);
+      if (prob.length) falhou("ocultar valores", prob.join("\n        "));
+      else ok("olhinho: esconde valores, quantidades e aporte; preço, dólar e porcentagens à vista; lembra ao reabrir e não mexe nos dados");
+      await ctx.close();
+    }
+
     // 14. No iPhone, o Alvo % cabe na tela sem rolar para o lado, mesmo com nome longo.
     {
       const { devices } = require("playwright");

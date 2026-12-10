@@ -66,6 +66,11 @@
   /* header */
   header{display:flex;gap:12px;align-items:center;margin-bottom:14px}
   header h1{flex:1 1 auto}
+  .olho{display:flex;align-items:center;justify-content:center;width:36px;height:30px;padding:0}
+  .olho svg{width:21px;height:21px}
+  /* valores ocultos: quantidade e aporte viram pontinhos até receberem o foco;
+     preço, câmbio e porcentagens continuam à vista */
+  html.oculto input.sigilo:not(:focus){-webkit-text-security:disc}
 
   /* resumo */
   .summary{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end}
@@ -358,6 +363,7 @@
 
   <header>
     <h1>Carteira</h1>
+    <button class="dots olho" id="olho" title="Ocultar valores" aria-pressed="false"></button>
     <button class="dots" id="theme" title="Alternar tema">◐</button>
   </header>
 
@@ -379,7 +385,7 @@
         <label class="k" for="contrib">Aporte do mês</label>
         <select id="contribCur" class="minisel" title="Moeda desta carteira"></select>
       </div>
-      <input id="contrib" class="fill num" inputmode="decimal" placeholder="0">
+      <input id="contrib" class="fill num sigilo" inputmode="decimal" placeholder="0">
       <div class="n" id="sumAfter">—</div>
     </div>
     <div class="sum-field slim" id="fieldUSD">
@@ -1547,7 +1553,7 @@ function preencher(td,k,c,r){
   else if(k==="situacao"){td.innerHTML="";td.className="l";td.appendChild(statusPill(r.status));}
   else if(k==="falta")td.textContent=fmtD(c,r.gap);
   else if(k==="aporte"){td.textContent=fmtD(c,r.alloc);td.style.fontWeight=r.alloc>0?"650":"";}
-  else if(k==="comprar")td.textContent=(r.priceBRL>0&&r.alloc>0)?fmtQty(r.buyQty):"—";
+  else if(k==="comprar")td.textContent=(r.priceBRL>0&&r.alloc>0)?(oculto?VEU:fmtQty(r.buyQty)):"—";
 }
 const CALCULADAS={valor:1,valor2:1,real:1,desvio:1,situacao:1,falta:1,aporte:1,comprar:1};
 function preencherTotal(td,k,c){
@@ -1567,9 +1573,16 @@ function renderHead(c){
 }
 // converte um valor em reais para a moeda de exibição da carteira
 function emDisp(c,v){return v/(c.dispRate||1);}
-function fmtD(c,v){return fmtCur(emDisp(c,v),c.disp);}
+/* Olhinho: esconde o que revela quanto o usuário tem (valores, quantidades, aporte).
+   Preço, câmbio e porcentagens ficam. Preferência do aparelho, fora dos dados. */
+let oculto=false;
+try{oculto=localStorage.getItem("cart_oculto")==="1";}catch(e){}
+const VEU="\u2022\u2022\u2022\u2022";
+const veu=cur=>SIMBOLO[cur||"BRL"]+" "+VEU;
+function fmtD(c,v){return oculto?veu(c.disp):fmtCur(emDisp(c,v),c.disp);}
 function fmtSec(c,v){
   const m=moedaSecundaria(c.disp);
+  if(oculto)return veu(m);
   if(m==="BRL")return fmtCur(v,"BRL");
   return c.rate>0?fmtCur(v/c.rate,"USD"):"\u2014";
 }
@@ -2077,7 +2090,7 @@ function renderTable(){
       tdN.appendChild(box);cel.nome=tdN;
       cel.onde=el("td","l",r.origens.join(", "));
       cel.onde.style.color="var(--muted)";cel.onde.style.fontSize="12px";
-      cel.qtd=el("td",null,fmtQty(r.qty));
+      cel.qtd=el("td",null,oculto?VEU:fmtQty(r.qty));
       cel.cotacao=el("td",null,r.precoNaMoeda>0?fmtCur(r.precoNaMoeda,r.curAtivo):"—");
       ["valor","valor2","real"].forEach(k=>{cel[k]=el("td");preencher(cel[k],k,c,r);});
       cols.forEach(k=>tr.appendChild(cel[k]));
@@ -2134,6 +2147,7 @@ function renderTable(){
       });
       cel.alvo=numCell(limpaNum(a.target*100),v=>{a.target=v/100;},"%",58);
       cel.qtd=numCell(limpaNum(a.qty),v=>{a.qty=v;},"",74);
+      cel.qtd.querySelector("input").classList.add("sigilo");
       // sempre editável: a cotação só é buscada quando o usuário pede
       cel.preco=numCell(limpaNum(a.price),v=>{
         a.price=v;S.pricesAt=Date.now();
@@ -2422,7 +2436,7 @@ function renderCompras(c){
     li.appendChild(nm);
     if(!c.classes){
       const q=el("span","cq",r.priceBRL>0
-        ? "≈ "+r.buyQty.toLocaleString("pt-BR",{maximumFractionDigits:r.buyQty<10?2:0}) : "");
+        ? "≈ "+(oculto?VEU:r.buyQty.toLocaleString("pt-BR",{maximumFractionDigits:r.buyQty<10?2:0})) : "");
       q.title="Quantidade aproximada, ao preço atual";
       li.appendChild(q);
     }
@@ -2562,6 +2576,7 @@ function renderAlerts(){
 /* ---------- donut ---------- */
 /* "R$ 152,3 mil", "U$ 1,2 mi": cabe no centro da rosca. */
 function fmtCompacto(c,v){
+  if(oculto)return veu(c.disp);
   return SIMBOLO[c.disp||"BRL"]+" "+emDisp(c,v).toLocaleString("pt-BR",{notation:"compact",maximumFractionDigits:1});
 }
 function donut(container,data,centro){
@@ -2585,7 +2600,7 @@ function donut(container,data,centro){
     path.setAttribute("stroke","var(--surface)");
     path.setAttribute("stroke-width","2");
     path.setAttribute("stroke-linejoin","round");
-    path.addEventListener("pointerenter",ev=>showTip(ev,d.n+" · "+fmtPct(frac)+" · "+fmtBRL(d.raw)));
+    path.addEventListener("pointerenter",ev=>showTip(ev,d.n+" · "+fmtPct(frac)+(oculto?"":" · "+fmtBRL(d.raw))));
     path.addEventListener("pointermove",ev=>moveTip(ev));
     path.addEventListener("pointerleave",hideTip);
     svg.appendChild(path);
@@ -2855,6 +2870,22 @@ if(window.visualViewport){
   window.visualViewport.addEventListener("scroll",acReposiciona);
 }
 
+const OLHO_ABERTO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const OLHO_FECHADO='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.6A10.8 10.8 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a17 17 0 0 1-3.1 3.8M6.6 6.6C3.7 8.4 2 12 2 12s3.6 6.5 10 6.5c1.9 0 3.5-.5 4.9-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+function pintarOlho(){
+  document.documentElement.classList.toggle("oculto",oculto);
+  const b=$("#olho");
+  b.innerHTML=oculto?OLHO_FECHADO:OLHO_ABERTO;
+  b.title=oculto?"Mostrar valores":"Ocultar valores";
+  b.setAttribute("aria-pressed",oculto?"true":"false");
+}
+pintarOlho();
+$("#olho").onclick=()=>{
+  oculto=!oculto;
+  try{localStorage.setItem("cart_oculto",oculto?"1":"0");}catch(e){}
+  pintarOlho();
+  renderAll();
+};
 $("#theme").onclick=()=>{
   const cur=document.documentElement.getAttribute("data-theme");
   const next=cur==="dark"?"light":(cur==="light"?"dark":"dark");

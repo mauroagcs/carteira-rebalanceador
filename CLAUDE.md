@@ -124,6 +124,12 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
 - **Durante o arraste a página não rola** (`semRolar`, `touchmove` não passivo só
   enquanto há arraste). Com as linhas mais altas, um primeiro movimento longo do
   dedo virava rolagem e o sistema cancelava o gesto.
+- **Olhinho (`#olho`) esconde o que revela quanto o usuário tem**: valores (via
+  `fmtD`, `fmtSec`, `fmtCompacto`), quantidades, quantidade a comprar e o aporte.
+  Preço, câmbio e porcentagens ficam à vista (pedido do usuário). Campos de
+  quantidade e aporte usam a classe `sigilo` (pontinhos até receberem o foco).
+  A escolha é preferência do aparelho (`localStorage` "cart_oculto", como o tema),
+  **fora do `snapshot()`**: não muda o formato dos dados nem o backup.
 - **`alert`, `confirm` e `prompt` não funcionam** dentro do artifact. Diálogos são
   construídos na página. Excluir linha ou carteira é imediato, com *Desfazer* na
   linha de status; o que não tem desfazer (apagar a cópia de dados ilegíveis) usa
@@ -261,7 +267,8 @@ Rode `python3 tools/verificar.py`. Só publique com "Tudo certo" (código 0);
   colunas alinhadas aos cabeçalhos nas três abas; gestos de toque num iPhone
   emulado (segurar e soltar abre o menu; arrastar, tocar e rolar seguem iguais);
   o Alvo % cabe sem rolar em três tamanhos de iPhone, mesmo com nome longo, com
-  código em cima e nome inteiro embaixo, e a linha não muda de altura ao editar; e, servido em
+  código em cima e nome inteiro embaixo, e a linha não muda de altura ao editar; o
+  olhinho esconde valores e mantém preço e porcentagens; e, servido em
   localhost, o service worker não entrega cotação velha sem internet; a lista de
   compras fecha no aporte, roscas e distância do alvo no formato certo, campos
   com milhar, euro aceita vírgula e o aviso flutuante desfaz; cotações da B3 só no
