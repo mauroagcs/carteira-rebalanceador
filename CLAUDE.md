@@ -17,6 +17,7 @@ diferentes, e um arquivo único é o que torna isso possível.
 | `tools/tickers.py`, `tools/avenue.py` | Geram a lista de ativos e a gravam no app |
 | `tools/verificar.py`, `tools/teste_navegador.js` | Checagem obrigatória antes de publicar |
 | `tools/icones.py` | Regenera os ícones do PWA |
+| `wrangler.jsonc`, `.assetsignore` | Publicação na Cloudflare (Workers só com arquivos estáticos, atrás do Cloudflare Access). O `.assetsignore` deixa fora do site tudo que não é do app (ferramentas, CLAUDE.md, `.git`); arquivo novo do app que precise ir ao ar não pode estar nele |
 
 ### Dois ambientes, um arquivo
 

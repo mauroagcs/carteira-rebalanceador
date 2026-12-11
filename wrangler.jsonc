@@ -1,0 +1,8 @@
+// Publicação na Cloudflare (Workers com arquivos estáticos). Não há código de
+// servidor: a Cloudflare só entrega os arquivos do app, como o GitHub Pages fazia.
+// O que não deve ir para o ar está em .assetsignore.
+{
+  "name": "carteira-rebalanceador",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "." }
+}

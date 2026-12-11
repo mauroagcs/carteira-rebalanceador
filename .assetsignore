@@ -1,0 +1,14 @@
+# Fica no repositório, mas não vai para o site publicado na Cloudflare.
+.git
+.github
+.claude
+node_modules
+tools
+capturas
+CLAUDE.md
+README.md
+wrangler.jsonc
+.assetsignore
+.wrangler
+.gitignore
+__pycache__
