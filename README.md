@@ -3,15 +3,12 @@
 App de página única para acompanhar carteiras de investimento e dividir o aporte
 do mês entre os ativos mais distantes da posição-alvo.
 
-## Publicar no GitHub Pages
+## Publicar
 
-1. Crie um repositório (pode ser privado; o Pages de repositório privado exige
-   conta paga — para conta grátis, use um repositório público).
-2. Envie **todos** os arquivos desta pasta para a raiz do repositório.
-3. No repositório: **Settings → Pages**. Em *Source*, escolha `Deploy from a branch`,
-   selecione a branch `main` e a pasta `/ (root)`. Salve.
-4. Em um ou dois minutos o endereço aparece na mesma tela, no formato
-   `https://SEU-USUARIO.github.io/NOME-DO-REPO/`.
+O app é publicado na Cloudflare (Workers, só arquivos estáticos), atrás de login
+(Cloudflare Access). A Cloudflare está ligada a este repositório e publica sozinha
+a cada envio ao `main`; outros ramos geram endereços de prévia. A configuração está
+em `wrangler.jsonc`, e o `.assetsignore` deixa fora do site o que não é do app.
 
 ## Instalar no celular
 
@@ -36,9 +33,9 @@ aparelho.
 
 ## Atualizar o app
 
-Substitua o `index.html` no repositório. O service worker busca a rede primeiro,
-então a versão nova chega na abertura seguinte. Se quiser forçar, troque o nome
-do cache em `sw.js` (`carteira-v1` → `carteira-v2`).
+Envie a mudança ao `main` (depois de `python3 tools/verificar.py` dar "Tudo certo").
+O service worker busca a rede primeiro, então a versão nova chega na abertura
+seguinte.
 
 ## Arquivos
 

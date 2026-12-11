@@ -23,8 +23,11 @@ diferentes, e um arquivo único é o que torna isso possível.
 
 O mesmo `index.html` roda em dois lugares e **se comporta diferente de propósito**:
 
-1. **GitHub Pages** (este repositório) — página web comum. Tem rede: busca
-   cotações sozinha. Guarda dados em `localStorage`.
+1. **Cloudflare** (Workers só com arquivos estáticos, publicado a partir do `main`
+   deste repositório) — página web comum, **atrás de login** (Cloudflare Access,
+   política "Conta Cloudflare": só o usuário entra). Tem rede: busca cotações
+   sozinha. Guarda dados em `localStorage`. Até 12/2026 era o GitHub Pages; o
+   usuário quis o site e o código privados. Repositório privado.
 2. **Artifact da Claude** — sandbox que **bloqueia toda requisição de rede**
    (`fetch`, XHR, WebSocket). Sem cotações automáticas. Guarda dados na conta do
    usuário, via `claude.use("db")`.
@@ -299,8 +302,14 @@ Ao mudar o formato dos dados, acrescente o formato anterior como caso em
 Além disso:
 - Ao corrigir um bug, procurar o mesmo padrão no resto do código. O erro do
   `preventDefault` no toque apareceu em três lugares diferentes.
-- Publicar é substituir `index.html` no repositório. O service worker busca a rede
-  primeiro, então a versão nova entra na abertura seguinte.
+- Publicar é enviar ao `main`: a Cloudflare (Workers Builds) publica sozinha. O site
+  está atrás de login e a rede da sessão não o alcança, então a conferência depois
+  de publicar é pelo GitHub: `gh api repos/{dono}/{repo}/commits/{sha}/check-runs`
+  tem de mostrar "Workers Builds: carteira-rebalanceador" com `success`. Cada envio
+  a outro ramo gera um endereço de prévia, também atrás do login, para o usuário
+  ver a mudança no iPhone antes de aprovar.
+- O service worker busca a rede primeiro, então a versão nova entra na abertura
+  seguinte.
 
 ## Tom das respostas ao usuário
 
