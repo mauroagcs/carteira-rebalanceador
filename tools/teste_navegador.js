@@ -182,7 +182,9 @@ async function testeServiceWorker(browser) {
   const http = require("http"), fs = require("fs");
   const raiz = path.join(__dirname, "..");
   const tipos = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png" };
+  let expirado = false;   // simula o login (Cloudflare Access) vencido: tudo vira "vá para a tela de login"
   const servidor = http.createServer((req, res) => {
+    if (expirado) { res.writeHead(302, { location: "http://login.invalid/entrar" }); return res.end(); }
     let p = decodeURIComponent(req.url.split("?")[0]);
     const f = (p === "/" || p === "/index.html") ? arquivo : path.join(raiz, path.normalize(p).replace(/^([/\\])+/, ""));
     if (!f.startsWith(raiz) && f !== arquivo) { res.writeHead(403); return res.end(); }
@@ -226,8 +228,21 @@ async function testeServiceWorker(browser) {
     if (r.recente) prob.push("sem internet, a data dos preços foi para agora");
     if (!/Sem conexão/.test(r.status)) prob.push("rodapé não avisou a falta de conexão: " + r.status);
     if (r.estranhos.length) prob.push("cache guardou endereços de fora: " + r.estranhos.join(", "));
+    // login vencido com internet: o site manda para a tela de login, que é outro endereço.
+    // Essa resposta não pode substituir a cópia guardada; sem internet, o app tem de abrir.
+    await ctx.setOffline(false);
+    await ctx.route(/login\.invalid/, r => r.fulfill({ status: 200, contentType: "text/html", body: "<h1>Entrar</h1>" }));
+    expirado = true;
+    await pg.goto(url).catch(() => {}); await pg.waitForTimeout(1500);
+    const login = await pg.evaluate(() => location.hostname + " " + document.body.textContent).catch(e => String(e));
+    await ctx.setOffline(true);
+    await pg.goto(url).catch(() => {}); await pg.waitForTimeout(2500);
+    const venc = await pg.evaluate(() => ({ abriu: !!document.querySelector("#tbody"), rate: typeof S !== "undefined" && S.rate }))
+      .catch(e => ({ erro: String(e) }));
+    if (!/login\.invalid.*Entrar/.test(login)) prob.push("login vencido não levou à tela de login: " + login);
+    if (!venc.abriu || venc.rate !== 1.23) prob.push("depois do login vencido, sem internet, o app não abriu: " + JSON.stringify(venc));
     if (prob.length) falhou("service worker sem internet", prob.join("\n        "));
-    else ok("sem internet: abre pelo cache, mantém o dólar digitado e avisa que ficou sem conexão");
+    else ok("sem internet: abre pelo cache, mantém o dólar digitado e avisa que ficou sem conexão; login vencido não estraga a cópia guardada");
   } finally {
     await ctx.close();
     servidor.close();

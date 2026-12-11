@@ -150,7 +150,11 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
   qualquer gravação; se a cópia não couber, o app para de gravar no `localStorage`.
 - **O service worker só cuida de arquivos do próprio app.** Pedidos às APIs de
   cotação passam direto: guardá-los fazia o app, sem internet, receber cotação
-  velha como nova. O registro também vale em `localhost`, para os testes.
+  velha como nova. O registro também vale em `localhost`, para os testes. Só guarda
+  resposta boa do próprio site (`resp.ok`, tipo `basic`): com login na frente
+  (Cloudflare Access), o login vencido responde com redirecionamento, e guardá-lo
+  apagava a cópia do app, que deixava de abrir sem internet. Pelo mesmo motivo o
+  manifesto é pedido com `crossorigin="use-credentials"`.
 - **Preço sempre editável, mesmo com cotação da brapi.** Antes travava com ponto
   verde; com a busca só no botão, travar atrapalhava. A busca entra no *Desfazer*.
 - **Preço de fonte automática = só o contorno colorido** (verde para a brapi; a

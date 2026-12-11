@@ -24,8 +24,14 @@ self.addEventListener("fetch", e => {
   e.respondWith(
     fetch(e.request)
       .then(resp => {
-        const copia = resp.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copia)).catch(() => {});
+        /* Só guarda resposta boa do próprio site. Com login na frente (Cloudflare
+           Access), o login vencido responde "vá para a tela de login"; guardar isso
+           apagava a cópia do app, que deixava de abrir sem internet. Erro (404, 500)
+           também não substitui a cópia boa. */
+        if (resp.ok && resp.type === "basic") {
+          const copia = resp.clone();
+          caches.open(CACHE).then(c => c.put(e.request, copia)).catch(() => {});
+        }
         return resp;
       })
       .catch(() => caches.match(e.request).then(r => r || caches.match("./index.html")))
