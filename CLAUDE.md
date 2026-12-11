@@ -156,6 +156,11 @@ Cada uma nasceu de um problema real. Não "conserte" sem entender.
   (Cloudflare Access), o login vencido responde com redirecionamento, e guardá-lo
   apagava a cópia do app, que deixava de abrir sem internet. Pelo mesmo motivo o
   manifesto é pedido com `crossorigin="use-credentials"`.
+  Na Cloudflare, `/index.html` responde 307 para `/`, e o navegador recusa abrir
+  página com resposta redirecionada: o ícone da tela de início (que abre
+  `index.html`) não abria sem internet. O service worker guarda uma cópia limpa
+  (`limpa()`) nos dois endereços (`guarda()`). Desligar o redirecionamento
+  (`html_handling: "none"`) não serve: `/` passa a dar 404 e a instalação falha.
 - **Preço sempre editável, mesmo com cotação da brapi.** Antes travava com ponto
   verde; com a busca só no botão, travar atrapalhava. A busca entra no *Desfazer*.
 - **Preço de fonte automática = só o contorno colorido** (verde para a brapi; a
@@ -277,7 +282,8 @@ Rode `python3 tools/verificar.py`. Só publique com "Tudo certo" (código 0);
   o Alvo % cabe sem rolar em três tamanhos de iPhone, mesmo com nome longo, com
   código em cima e nome inteiro embaixo, e a linha não muda de altura ao editar; o
   olhinho esconde valores e mantém preço e porcentagens; e, servido em
-  localhost, o service worker não entrega cotação velha sem internet; a lista de
+  localhost, o service worker não entrega cotação velha sem internet, e abre sem
+  internet mesmo com `/index.html` redirecionado para `/` (como na Cloudflare); a lista de
   compras fecha no aporte, roscas e distância do alvo no formato certo, campos
   com milhar, euro aceita vírgula e o aviso flutuante desfaz; cotações da B3 só no
   botão, chave no cabeçalho, um por vez quando o plano recusa lote (brapi

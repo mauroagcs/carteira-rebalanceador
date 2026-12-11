@@ -249,6 +249,58 @@ async function testeServiceWorker(browser) {
   }
 }
 
+// Como a Cloudflare (Workers com arquivos estáticos): /index.html responde 307 para /.
+// O ícone da tela de início abre /index.html; sem internet, o app tem de abrir, e na
+// versão mais nova que já veio (não numa cópia antiga presa ao redirecionamento).
+async function testeSWRedirecionado(browser) {
+  const http = require("http"), fs = require("fs");
+  const raiz = path.join(__dirname, "..");
+  const tipos = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png" };
+  let versao = "v1";
+  const servidor = http.createServer((req, res) => {
+    const p = decodeURIComponent(req.url.split("?")[0]);
+    if (p === "/index.html") { res.writeHead(307, { location: "/" }); return res.end(); }
+    if (p === "/") {
+      const html = fs.readFileSync(arquivo, "utf8").replace("</body>", `<i id="versaoteste">${versao}</i></body>`);
+      res.writeHead(200, { "content-type": "text/html" }); return res.end(html);
+    }
+    const f = path.join(raiz, path.normalize(p).replace(/^([/\\])+/, ""));
+    if (!f.startsWith(raiz)) { res.writeHead(403); return res.end(); }
+    fs.readFile(f, (e, d) => {
+      if (e) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { "content-type": tipos[path.extname(f)] || "application/octet-stream" }); res.end(d);
+    });
+  });
+  await new Promise(r => servidor.listen(0, "127.0.0.1", r));
+  const base = "http://127.0.0.1:" + servidor.address().port;
+  const ctx = await browser.newContext({ serviceWorkers: "allow" });
+  try {
+    await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+    const pg = await ctx.newPage();
+    await pg.goto(base + "/index.html"); await pg.waitForTimeout(1500);
+    await pg.reload(); await pg.waitForTimeout(1500);
+    const controlado = await pg.evaluate(() => !!navigator.serviceWorker.controller);
+    versao = "v2";                                  // publicou versão nova; o usuário abre pelo ícone com internet
+    await pg.goto(base + "/index.html"); await pg.waitForTimeout(1500);
+    await ctx.setOffline(true);
+    const prob = [];
+    for (const p of ["/index.html", "/"]) {
+      const erro = await pg.goto(base + p).then(() => null).catch(e => String(e).split("\n")[0]);
+      await pg.waitForTimeout(800);
+      const r = erro ? { erro } : await pg.evaluate(() => ({ abriu: !!document.querySelector("#tbody"),
+        versao: (document.querySelector("#versaoteste") || {}).textContent })).catch(e => ({ erro: String(e) }));
+      if (!r.abriu) prob.push("sem internet, " + p + " não abriu: " + JSON.stringify(r));
+      else if (r.versao !== "v2") prob.push("sem internet, " + p + " abriu a versão antiga (" + r.versao + ")");
+    }
+    if (!controlado) prob.push("service worker não assumiu a página");
+    if (prob.length) falhou("sem internet com redirecionamento (Cloudflare)", prob.join("\n        "));
+    else ok("sem internet com /index.html redirecionado para / (Cloudflare): o ícone abre o app, na versão mais nova");
+  } finally {
+    await ctx.close();
+    servidor.close();
+  }
+}
+
 /* ---------------------------------------------------------------- toque */
 
 // Dedo simulado num iPhone: encostar, segurar, mover e soltar, via eventos de toque reais.
@@ -947,6 +999,7 @@ async function testeFinnhub(browser) {
 
     // 15. Service worker: sem internet, não devolve cotação antiga como nova.
     await testeServiceWorker(browser);
+    await testeSWRedirecionado(browser);
 
     // 16. Cotações da B3: só no botão; plano gratuito, resposta parcial e token recusado.
     for (const plano of ["gratis", "parcial", "token"]) await testeCotacoes(browser, plano);
